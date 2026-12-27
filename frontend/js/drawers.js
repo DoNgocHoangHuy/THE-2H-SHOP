@@ -98,9 +98,13 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
   }
 
   function open(view = 'tote') {
-    // Dedicated standalone /login page whenever a guest clicks Sign In / Account
+    // Dedicated standalone /login page whenever a guest clicks Sign In or attempts to Checkout
     if (view === 'account' && !state.user) {
       window.location.href = '/login';
+      return;
+    }
+    if (view === 'checkout' && !state.user) {
+      window.location.href = '/login?next=%2F%3Fopen%3Dcheckout';
       return;
     }
     activeView = view;
@@ -235,7 +239,8 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
       </div>
 
       <div style="display:flex;flex-direction:column;gap:8px">
-        <button type="button" class="btn d-btn" id="checkoutStartBtn">${esc(t('dProceedCheckout', c.total_eur))}</button>
+        <button type="button" class="btn d-btn" id="checkoutStartBtn">${esc(state.user ? t('dProceedCheckout', c.total_eur) : t('dSignInToCheckout', c.total_eur))}</button>
+        ${!state.user ? `<p style="font-size:12.5px;line-height:1.45;color:var(--ink-muted);text-align:center">${esc(t('dLoginCheckoutNote'))}</p>` : ''}
         <button type="button" class="btn line d-btn-sm" id="clearToteBtn">${esc(t('dEmptyTote'))}</button>
       </div>
     `;
@@ -298,12 +303,20 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     };
 
     bodyEl.querySelector('#checkoutStartBtn').onclick = () => {
+      if (!state.user) {
+        window.location.href = '/login?next=%2F%3Fopen%3Dcheckout';
+        return;
+      }
       activeView = 'checkout';
       render();
     };
   }
 
   function renderCheckout() {
+    if (!state.user) {
+      window.location.href = '/login?next=%2F%3Fopen%3Dcheckout';
+      return;
+    }
     setHeader(t('dKickerCheckout'), t('dTitleCheckout'), 'tote');
     const c = state.cart;
     if (!c || !c.items.length) {
@@ -415,6 +428,10 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
         render();
         toast?.(`${res.order.order_code} — OK`);
       } catch (err) {
+        if (err.status === 401) {
+          window.location.href = '/login?next=%2F%3Fopen%3Dcheckout';
+          return;
+        }
         errBox.innerHTML = `<div class="d-alert">${esc(err.message)}</div>`;
         btn.disabled = false;
         btn.textContent = t('dPlaceOrder', c.total_eur);

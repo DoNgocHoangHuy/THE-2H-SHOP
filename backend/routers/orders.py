@@ -79,8 +79,9 @@ def _mask_public_order(order: dict) -> dict:
 
 @router.post("")
 def place_order(payload: CheckoutRequest, request: Request, response: Response):
+    # Guests may browse and fill their tote freely, but purchasing strictly requires a signed-in member account
+    user = require_user(request)
     token = get_or_create_cart_token(request, response)
-    user = get_current_user(request)
 
     # Acquire IMMEDIATE write lock so concurrent checkouts serialize cleanly with zero overselling
     with db_session(immediate=True) as conn:

@@ -1746,7 +1746,7 @@ async function boot() {
   ]).then(() => {
     go();
     const openParam = new URLSearchParams(window.location.search).get('open');
-    if (openParam === 'track' || openParam === 'tote') {
+    if (openParam === 'track' || openParam === 'tote' || openParam === 'checkout') {
       drawers.open(openParam);
       history.replaceState(null, '', '/');
     }

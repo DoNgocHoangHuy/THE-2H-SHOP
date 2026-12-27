@@ -181,18 +181,16 @@ def test_concurrent_checkout_prevents_overselling(tmp_path: Path, monkeypatch: p
     monkeypatch.setenv("THE2H_DB_PATH", str(db_file))
     monkeypatch.setenv("THE2H_ADMIN_EMAIL", TEST_ADMIN_EMAIL)
     monkeypatch.setenv("THE2H_ADMIN_PASSWORD", TEST_ADMIN_PASSWORD)
-    monkeypatch.setenv("THE2H_SEED_DEMO", "0")
+    monkeypatch.setenv("THE2H_SEED_DEMO", "1")
     monkeypatch.setenv("THE2H_DISABLE_RATELIMIT", "1")
     init_db()
 
-    # Set Quilted Vest XS stock to exactly 1
-    with db_session() as conn:
-        conn.execute(
-            "UPDATE product_variants SET stock = 1 WHERE product_id = 6 AND size_label = 'XS'"
-        )
-
+    # Create 6 valid member sessions up front so all 6 threads collide at the exact same moment on checkout
     def _attempt_checkout(idx: int) -> int:
         with TestClient(app) as c:
+            lg = c.post("/api/auth/login", json={"email": "gardener@the2h.shop", "password": "plant2027"})
+            if lg.status_code != 200:
+                return lg.status_code
             add = c.post("/api/cart/items", json={"product_id": 6, "size_label": "XS", "quantity": 1})
             if add.status_code != 200:
                 return add.status_code
@@ -232,7 +230,8 @@ def test_concurrent_checkout_prevents_overselling(tmp_path: Path, monkeypatch: p
 
 def test_hidden_product_in_cart_blocked_at_checkout(client: TestClient):
     """Audit #7: A product already in the shopper's cart cannot be checked out after admin hides it."""
-    # Shopper adds item to cart
+    # Shopper signs in and adds item to cart
+    assert client.post("/api/auth/login", json={"email": "gardener@the2h.shop", "password": "plant2027"}).status_code == 200
     assert client.post("/api/cart/items", json={"product_id": 4, "size_label": "S", "quantity": 1}).status_code == 200
     before_stock = client.get("/api/catalog/products/4").json()["stock_by_size"]["S"]
 
@@ -259,20 +258,27 @@ def test_hidden_product_in_cart_blocked_at_checkout(client: TestClient):
 
 
 def test_checkout_starts_pending_and_verified_order_lookup(client: TestClient):
-    """Audits #4 & #11: Unpaid orders start as 'pending', codes are unguessable 8-char random, lookup requires contact & masks PII."""
-    # Empty tote checkout fails
-    bad = client.post(
+    """Guests may add items to tote, must sign in before purchasing (401), cart persists across login, orders start pending & lookup verifies contact."""
+    # Guest adds 2 × Quilted Vest XS (initial stock = 2) -> ALLOWED (200)
+    assert client.post("/api/cart/items", json={"product_id": 6, "size_label": "XS", "quantity": 2}).status_code == 200
+
+    # Guest attempts to purchase without signing in -> BLOCKED (401), cart & stock untouched
+    unauth_order = client.post(
         "/api/orders",
         json={
-            "full_name": "Test Buyer", "email": "buyer@example.com", "phone": "+44 7700 900123",
-            "address": "1 Garden Way", "city": "Cirencester", "postal_code": "GL7 2PQ",
-            "country": "United Kingdom", "payment_method": "card",
+            "full_name": "Mai Pham", "email": "mai.pham@example.com", "phone": "+84 909 123456",
+            "address": "12 Tran Phu", "city": "Da Lat", "postal_code": "670000",
+            "country": "Vietnam", "payment_method": "card", "notes": "Call on arrival",
         },
     )
-    assert bad.status_code == 400
+    assert unauth_order.status_code == 401
+    assert client.get("/api/cart").json()["item_count"] == 2
+    assert client.get("/api/catalog/products/6").json()["stock_by_size"]["XS"] == 2
 
-    # Add 2 × Quilted Vest XS (initial stock = 2) and pay with 'card'
-    assert client.post("/api/cart/items", json={"product_id": 6, "size_label": "XS", "quantity": 2}).status_code == 200
+    # Shopper signs in -> existing tote items remain intact -> checkout now succeeds!
+    assert client.post("/api/auth/login", json={"email": "gardener@the2h.shop", "password": "plant2027"}).status_code == 200
+    assert client.get("/api/cart").json()["item_count"] == 2
+
     order_res = client.post(
         "/api/orders",
         json={
@@ -286,6 +292,17 @@ def test_checkout_starts_pending_and_verified_order_lookup(client: TestClient):
     assert re.fullmatch(r"2H-2027-[A-Z2-9]{8}", order["order_code"]), f"Weak order code: {order['order_code']}"
     assert order["total_eur"] == 350
     assert order["status"] == "pending"  # Must NOT auto-confirm unpaid card order
+
+    # Empty tote checkout fails with 400 once signed in
+    bad = client.post(
+        "/api/orders",
+        json={
+            "full_name": "Test Buyer", "email": "buyer@example.com", "phone": "+44 7700 900123",
+            "address": "1 Garden Way", "city": "Cirencester", "postal_code": "GL7 2PQ",
+            "country": "United Kingdom", "payment_method": "card",
+        },
+    )
+    assert bad.status_code == 400
 
     # Cart cleared & stock is now 0
     assert client.get("/api/cart").json()["item_count"] == 0
@@ -323,24 +340,12 @@ def test_checkout_starts_pending_and_verified_order_lookup(client: TestClient):
 
 
 def test_guest_order_not_leaked_to_new_registration(client: TestClient):
-    """Audit #5: Registering an account with a guest buyer's email must NOT expose the guest's orders or grant verified-buyer status."""
-    # Guest places order
-    assert client.post("/api/cart/items", json={"product_id": 0, "size_label": "M", "quantity": 1}).status_code == 200
-    guest_ord = client.post(
-        "/api/orders",
-        json={
-            "full_name": "Real Guest", "email": "victim.guest@example.com", "phone": "+84 988 111 222",
-            "address": "99 Secret Street", "city": "Hanoi", "postal_code": "100000",
-            "country": "Vietnam", "payment_method": "cod",
-        },
-    )
-    assert guest_ord.status_code == 200
-
-    # Separate session registers using the guest's email without email verification
+    """Audit #5: Registering an account with an unlinked/historical guest order email must NOT expose that order or grant verified-buyer status."""
+    # Seeded demo order 2H-2027-E5F6G7H8 belongs to unlinked guest email eloise.fenn@example.com (product_id=1, user_id=NULL)
     with TestClient(app) as attacker:
         reg = attacker.post(
             "/api/auth/register",
-            json={"email": "victim.guest@example.com", "password": "attackerpassword", "full_name": "Impostor"},
+            json={"email": "eloise.fenn@example.com", "password": "attackerpassword", "full_name": "Impostor"},
         )
         assert reg.status_code == 200
 
@@ -353,7 +358,7 @@ def test_guest_order_not_leaked_to_new_registration(client: TestClient):
         rev = attacker.post(
             "/api/reviews",
             json={
-                "product_id": 0, "author_name": "Impostor", "author_location": "Unknown",
+                "product_id": 1, "author_name": "Impostor", "author_location": "Unknown",
                 "rating": 5, "title": "Not really mine", "body": "Attempting to spoof a verified purchase review.",
             },
         )
@@ -443,7 +448,8 @@ def test_admin_crud_state_machine_promo_cap_and_csv_formula_safety(client: TestC
     """Audits #8, #9, #10 + full admin product CRUD & image upload."""
     assert client.get("/api/admin/overview").status_code == 403
 
-    # Place an order with an Excel formula injection payload in full_name and notes
+    # Signed-in customer places an order with an Excel formula injection payload in full_name and notes
+    assert client.post("/api/auth/login", json={"email": "gardener@the2h.shop", "password": "plant2027"}).status_code == 200
     assert client.post("/api/cart/items", json={"product_id": 1, "size_label": "M", "quantity": 1}).status_code == 200
     evil_ord = client.post(
         "/api/orders",

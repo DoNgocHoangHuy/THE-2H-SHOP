@@ -244,6 +244,7 @@ function renderAuth() {
         </div>`
       : '';
 
+  const isCheckoutGate = !isAdminGate && safeNext.includes('open=checkout');
   const contextLabel = isAdminGate ? t('loginAdminCtx') : t('loginMemberCtx');
   const titleText = isAdminGate
     ? t('loginAdminTitle')
@@ -252,9 +253,11 @@ function renderAuth() {
       : t('loginTitle');
   const subText = isAdminGate
     ? t('loginAdminSub')
-    : state.mode === 'register'
-      ? t('loginRegSub')
-      : t('loginSub');
+    : isCheckoutGate
+      ? t('loginCheckoutSub')
+      : state.mode === 'register'
+        ? t('loginRegSub')
+        : t('loginSub');
 
   root.innerHTML = `
     <div class="context-row"><span class="stitch-dot" aria-hidden="true"></span><span>${esc(contextLabel)}</span></div>
