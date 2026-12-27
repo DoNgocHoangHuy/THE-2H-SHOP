@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The 2H | Admin Ledger</title>
+<title>The 2H | Studio Ledger</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23b3121d'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23fff' font-family='Arial,sans-serif' font-weight='800' font-size='15' letter-spacing='-0.5'%3E2H%3C/text%3E%3C/svg%3E">
 <script>
   try {
@@ -13,27 +13,77 @@
     if (l === 'vi' || l === 'en') document.documentElement.lang = l;
   } catch {}
 </script>
-<link rel="stylesheet" href="/css/admin.css">
+<link rel="stylesheet" href="/css/admin.css?v=3">
 </head>
 <body>
-<header class="topbar">
-  <div class="tb-left">
-    <a href="/" class="logo">The 2H</a>
-    <span class="cap sep" id="admSep">/ Admin Ledger</span>
-  </div>
-  <div class="tb-right">
-    <button id="admLangBtn" class="pill-toggle cap" type="button">VI</button>
-    <button id="admThemeBtn" class="pill-toggle cap" type="button"><span class="swatch"></span><span id="admThemeLabel">Dark</span></button>
-    <a href="/" class="cap link-btn" id="admBackLink">&larr; Storefront</a>
-    <button id="adminLogoutBtn" class="cap link-btn" type="button" hidden>Sign Out</button>
-  </div>
-</header>
+<div class="adm-shell">
+  <!-- Mobile Top Header (shown <= 960px) -->
+  <header class="mobile-bar">
+    <div class="mb-left">
+      <button type="button" id="mobileMenuBtn" class="icon-btn" aria-label="Toggle navigation">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
+      </button>
+      <a href="/" class="brand-mark"><span class="logo">The 2H</span><span class="stitch-dot" aria-hidden="true"></span></a>
+    </div>
+    <div class="mb-right">
+      <button id="mbLangBtn" class="util-btn" type="button">VI</button>
+      <button id="mbThemeBtn" class="util-btn" type="button"><span class="swatch"></span></button>
+    </div>
+  </header>
 
-<main id="app" class="wrap">
-  <p class="cap">Loading...</p>
-</main>
+  <div class="side-backdrop" id="sideBackdrop"></div>
+
+  <!-- Left Navigation Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
+    <div class="side-top">
+      <a href="/" class="brand-mark">
+        <span class="logo">The 2H</span>
+        <span class="stitch-dot" aria-hidden="true"></span>
+      </a>
+      <p class="side-sub" id="admSep">Studio Ledger</p>
+    </div>
+
+    <div class="side-section">
+      <p class="side-label" id="sideNavLabel">Workspace</p>
+      <nav class="side-nav" id="sideNav" role="tablist" aria-label="Admin sections"></nav>
+    </div>
+
+    <div class="side-bottom">
+      <a href="/" class="side-link" id="admBackLink">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        <span id="admBackText">Storefront</span>
+      </a>
+
+      <div class="side-toggles">
+        <button id="admLangBtn" class="util-btn" type="button">VI</button>
+        <button id="admThemeBtn" class="util-btn" type="button">
+          <span class="swatch" aria-hidden="true"></span>
+          <span id="admThemeLabel">Dark</span>
+        </button>
+      </div>
+
+      <div class="admin-user-card" id="adminUserCard" hidden>
+        <div class="avatar-dot" id="adminAvatar">C</div>
+        <div class="admin-user-meta">
+          <p class="admin-user-name" id="adminUserName"></p>
+          <p class="admin-user-email" id="adminUserEmail"></p>
+        </div>
+        <button id="adminLogoutBtn" class="icon-btn quiet" type="button" title="Sign Out" aria-label="Sign Out">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Fluid Main Workspace -->
+  <main class="workspace">
+    <div id="app" class="workspace-inner">
+      <div class="loading-state">Loading Studio Ledger…</div>
+    </div>
+  </main>
+</div>
 
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="/js/admin.js"></script>
+<script type="module" src="/js/admin.js?v=3"></script>
 </body>
 </html>

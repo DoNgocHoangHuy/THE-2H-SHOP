@@ -1,22 +1,28 @@
-/** The 2H Admin Ledger SPA (Dark/Light + full EN/VI + Orders Search/Filter/CSV + Stock + Promos + Customers + Reviews & Mailing) */
+/** The 2H Studio Ledger SPA (Sidebar Shell + Dark/Light + EN/VI + Full CRUD & Analytics) */
 import { api } from './api.js';
-import { CATEGORY_VI, getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js';
+import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
-const app = document.querySelector('#app');
-const logoutBtn = document.querySelector('#adminLogoutBtn');
+const $ = (s) => document.querySelector(s);
+const app = $('#app');
+const sidebar = $('#sidebar');
+const sideBackdrop = $('#sideBackdrop');
+const sideNav = $('#sideNav');
+const logoutBtn = $('#adminLogoutBtn');
+
 const esc = (s) =>
   String(s ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 initTheme();
 
 let toastTimer = 0;
 function toast(msg, isErr = false) {
-  const el = document.querySelector('#toast');
+  const el = $('#toast');
   el.textContent = msg;
   el.classList.toggle('err', isErr);
   el.classList.add('on');
@@ -25,6 +31,28 @@ function toast(msg, isErr = false) {
 }
 
 const BASE_CATEGORIES = ['Coats', 'Shirts', 'Dungarees', 'Aprons', 'Trousers', 'Vests', 'Knitwear', 'Shorts'];
+
+const ALLOWED_STATUS_TRANSITIONS = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['packed', 'cancelled'],
+  packed: ['shipped', 'cancelled'],
+  shipped: ['delivered'],
+  delivered: [],
+  cancelled: ['pending'],
+};
+
+// Clean 16x16 1.5-stroke line icons
+const ICO = {
+  orders: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
+  products: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>`,
+  promos: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>`,
+  customers: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  community: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+  search: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+  refresh: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>`,
+  download: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`,
+  plus: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+};
 
 const state = {
   user: null,
@@ -47,21 +75,95 @@ const state = {
   subscribers: [],
 };
 
-function syncChrome() {
-  document.querySelector('#admSep').textContent = t('admLedger');
-  document.querySelector('#admBackLink').textContent = t('admStorefront');
-  logoutBtn.textContent = t('dSignOut');
-  document.querySelector('#admLangBtn').textContent = getLang() === 'en' ? 'VI' : 'EN';
-  document.querySelector('#admThemeLabel').textContent = getTheme() === 'dark' ? t('themeLight') : t('themeDark');
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const clean = String(iso).replace('T', ' ').slice(0, 16);
+  return clean;
 }
 
-document.querySelector('#admLangBtn').onclick = () => toggleLang();
-document.querySelector('#admThemeBtn').onclick = () => toggleTheme();
+function initials(name) {
+  const parts = String(name || '?').trim().split(/\s+/);
+  return (parts[0]?.[0] || '?').toUpperCase();
+}
+
+function closeMobileNav() {
+  sidebar.classList.remove('open');
+  sideBackdrop.classList.remove('open');
+}
+
+function syncChrome() {
+  const vi = getLang() === 'vi';
+  $('#admSep').textContent = vi ? 'Sổ Quản Trị Xưởng' : 'Studio Ledger';
+  $('#sideNavLabel').textContent = vi ? 'Quản lý' : 'Workspace';
+  $('#admBackText').textContent = vi ? 'Về cửa hàng' : 'Storefront';
+  const langLabel = vi ? 'EN' : 'VI';
+  $('#admLangBtn').textContent = langLabel;
+  if ($('#mbLangBtn')) $('#mbLangBtn').textContent = langLabel;
+  $('#admThemeLabel').textContent = getTheme() === 'dark' ? t('themeLight') : t('themeDark');
+  if (logoutBtn) {
+    logoutBtn.title = t('dSignOut');
+    logoutBtn.setAttribute('aria-label', t('dSignOut'));
+  }
+
+  const userCard = $('#adminUserCard');
+  if (state.user && userCard) {
+    userCard.hidden = false;
+    $('#adminAvatar').textContent = initials(state.user.full_name);
+    $('#adminUserName').textContent = state.user.full_name || 'Admin';
+    $('#adminUserEmail').textContent = state.user.email || '';
+  } else if (userCard) {
+    userCard.hidden = true;
+  }
+}
+
+function renderSidebarNav() {
+  const items = [
+    { key: 'orders', icon: ICO.orders, label: t('admTabOrders'), count: state.orders.length },
+    { key: 'products', icon: ICO.products, label: t('admTabProducts'), count: state.products.length },
+    { key: 'promos', icon: ICO.promos, label: t('admTabPromos'), count: state.promos.length },
+    { key: 'customers', icon: ICO.customers, label: t('admTabCustomers'), count: state.customers.length },
+    { key: 'community', icon: ICO.community, label: t('admTabCommunity'), count: state.reviews.length + state.subscribers.length },
+  ];
+
+  sideNav.innerHTML = items
+    .map(
+      (it) => `
+      <button type="button" role="tab" class="nav-item ${state.tab === it.key ? 'on' : ''}" data-tab="${it.key}" aria-selected="${state.tab === it.key}">
+        ${it.icon}
+        <span class="nav-text">${esc(it.label)}</span>
+        <span class="nav-cnt">${it.count}</span>
+      </button>
+    `
+    )
+    .join('');
+
+  sideNav.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.onclick = () => {
+      if (state.tab === btn.dataset.tab) return closeMobileNav();
+      state.tab = btn.dataset.tab;
+      closeMobileNav();
+      renderSidebarNav();
+      renderTabSection();
+    };
+  });
+}
+
+$('#admLangBtn').onclick = () => toggleLang();
+$('#admThemeBtn').onclick = () => toggleTheme();
+if ($('#mbLangBtn')) $('#mbLangBtn').onclick = () => toggleLang();
+if ($('#mbThemeBtn')) $('#mbThemeBtn').onclick = () => toggleTheme();
+if ($('#mobileMenuBtn')) {
+  $('#mobileMenuBtn').onclick = () => {
+    sidebar.classList.toggle('open');
+    sideBackdrop.classList.toggle('open');
+  };
+}
+if (sideBackdrop) sideBackdrop.onclick = closeMobileNav;
+
 window.addEventListener('loamy:themechange', syncChrome);
 window.addEventListener('loamy:langchange', () => {
   syncChrome();
   if (state.user && state.user.role === 'admin') renderDashboard();
-  else renderLogin();
 });
 
 async function loadAll() {
@@ -69,11 +171,10 @@ async function loadAll() {
   const meRes = await api.me();
   state.user = meRes.user;
   if (!state.user || state.user.role !== 'admin') {
-    logoutBtn.hidden = true;
     window.location.replace('/login?next=/admin&mode=admin');
     return;
   }
-  logoutBtn.hidden = false;
+  syncChrome();
   const [ov, ord, prod, prm, cust, rev, sub] = await Promise.all([
     api.adminOverview(),
     api.adminOrders(),
@@ -95,44 +196,7 @@ async function loadAll() {
   renderDashboard();
 }
 
-function renderLogin(errMsg = '') {
-  app.innerHTML = `
-    <div class="login-box">
-      <p class="cap">The 2H · Studio Ledger</p>
-      <h1 class="headline" style="font-size:44px">${esc(t('admSignIn'))}</h1>
-      ${errMsg ? `<div class="alert">${esc(errMsg)}</div>` : ''}
-      <form id="adminLoginForm" style="display:flex;flex-direction:column;gap:14px">
-        <div class="field"><label for="aEmail">${esc(t('dEmail'))}</label><input id="aEmail" name="email" type="email" required placeholder="admin@the2h.shop" autocomplete="email"></div>
-        <div class="field"><label for="aPass">${esc(t('dPassword'))}</label><input id="aPass" name="password" type="password" required placeholder="••••••••" autocomplete="current-password"></div>
-        <button type="submit" class="btn">${esc(t('admEnter'))}</button>
-      </form>
-    </div>
-  `;
-  app.querySelector('#adminLoginForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    try {
-      const res = await api.login(fd.get('email'), fd.get('password'));
-      if (res.user.role !== 'admin') {
-        return renderLogin('Admin role required.');
-      }
-      toast('OK');
-      await loadAll();
-    } catch (err) {
-      renderLogin(err.message);
-    }
-  };
-}
-
-const ALLOWED_STATUS_TRANSITIONS = {
-  pending: ['confirmed', 'cancelled'],
-  confirmed: ['packed', 'cancelled'],
-  packed: ['shipped', 'cancelled'],
-  shipped: ['delivered'],
-  delivered: [],
-  cancelled: ['pending'],
-};
-
+/* ---------- Orders Tab ---------- */
 function renderOrdersTab() {
   const STATUSES = ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
   const sLabels = t('admStatusLabels') || {};
@@ -148,80 +212,96 @@ function renderOrdersTab() {
   });
 
   return `
-    <div class="orders-toolbar">
-      <div class="orders-toolbar-left">
-        <input type="search" id="admOrderSearch" class="adm-search" placeholder="${esc(t('admSearchOrders'))}" value="${esc(state.orderQuery)}">
-        <select id="admOrderFilter" class="inline-select" aria-label="${esc(t('admColStatus'))}">
-          <option value="all" ${state.orderStatus === 'all' ? 'selected' : ''}>${esc(t('admAllStatuses'))}</option>
-          ${STATUSES.map((st) => `<option value="${st}" ${state.orderStatus === st ? 'selected' : ''}>${esc(sLabels[st] || st)}</option>`).join('')}
-        </select>
+    <div class="panel">
+      <div class="panel-toolbar">
+        <div class="toolbar-left">
+          <div class="search-wrap">
+            ${ICO.search}
+            <input type="search" id="admOrderSearch" class="adm-search" placeholder="${esc(t('admSearchOrders'))}" value="${esc(state.orderQuery)}">
+          </div>
+          <select id="admOrderFilter" class="inline-select" aria-label="${esc(t('admColStatus'))}">
+            <option value="all" ${state.orderStatus === 'all' ? 'selected' : ''}>${esc(t('admAllStatuses'))}</option>
+            ${STATUSES.map((st) => `<option value="${st}" ${state.orderStatus === st ? 'selected' : ''}>${esc(sLabels[st] || st)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="toolbar-right">
+          <a href="/api/admin/orders/export.csv" download="the-2h-orders.csv" class="btn line sm">
+            ${ICO.download}
+            <span>${esc(t('admExportCsv'))}</span>
+          </a>
+        </div>
       </div>
-      <a href="/api/admin/orders/export.csv" download="the-2h-orders.csv" class="btn line sm" style="display:inline-grid;place-items:center;text-decoration:none">${esc(t('admExportCsv'))}</a>
-    </div>
 
-    ${
-      filtered.length
-        ? `<div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>${esc(t('admOrders'))}</th>
-            <th>${esc(t('admColCustomer'))}</th>
-            <th>${esc(t('admColGarments'))}</th>
-            <th>${esc(t('admColTotals'))}</th>
-            <th>${esc(t('admColStatus'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${filtered
-            .map(
-              (o) => `
+      ${
+        filtered.length
+          ? `<div class="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <td>
-                <div style="font-weight:700;font-size:15px">${esc(o.order_code)}</div>
-                <div class="cap" style="color:var(--ink-muted);margin-top:4px">${esc(o.created_at.replace('T', ' '))}</div>
-                <div class="cap" style="margin-top:4px">${esc(payLabels[o.payment_method] || o.payment_method)}</div>
-              </td>
-              <td>
-                <div style="font-weight:700">${esc(o.full_name)}</div>
-                <div style="font-size:12.5px;color:var(--ink-muted)">${esc(o.email)} · ${esc(o.phone)}</div>
-                <div style="font-size:12.5px;margin-top:4px">${esc(o.address)}, ${esc(o.city)} ${esc(o.postal_code)}, ${esc(o.country)}</div>
-                ${o.notes ? `<div style="font-size:12px;color:var(--accent);margin-top:4px">${esc(o.notes)}</div>` : ''}
-              </td>
-              <td>
-                ${o.items
-                  .map(
-                    (it) =>
-                      `<div style="margin-bottom:4px"><b>${esc(it.product_name)}</b> (${esc(it.size_label)}) &times; ${it.quantity} — €${it.unit_price_eur * it.quantity}</div>`
-                  )
-                  .join('')}
-              </td>
-              <td>
-                <div>${esc(t('dSubtotal', o.items.reduce((a, x) => a + x.quantity, 0)))}: €${o.subtotal_eur}</div>
-                ${o.kit_discount_eur ? `<div style="color:var(--accent)">Kit: &minus;€${o.kit_discount_eur}</div>` : ''}
-                ${o.promo_discount_eur ? `<div style="color:var(--accent)">${esc(o.promo_code)}: &minus;€${o.promo_discount_eur}</div>` : ''}
-                <div>${esc(t('dShipping'))}: ${o.shipping_eur ? '€' + o.shipping_eur : esc(t('dFree'))}</div>
-                <div style="font-weight:700;margin-top:4px;font-size:16px">€${o.total_eur}</div>
-              </td>
-              <td>
-                <select class="inline-select order-status-sel" data-id="${o.id}" ${(ALLOWED_STATUS_TRANSITIONS[o.status] || []).length === 0 ? 'disabled' : ''}>
-                  ${[o.status, ...(ALLOWED_STATUS_TRANSITIONS[o.status] || [])]
-                    .map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${esc(sLabels[st] || st)}</option>`)
-                    .join('')}
-                </select>
-              </td>
+              <th>${esc(t('admOrders'))}</th>
+              <th>${esc(t('admColCustomer'))}</th>
+              <th>${esc(t('admColGarments'))}</th>
+              <th>${esc(t('admColTotals'))}</th>
+              <th>${esc(t('admColStatus'))}</th>
             </tr>
-          `
-            )
-            .join('')}
-        </tbody>
-      </table>
-    </div>`
-        : `<p class="cap" style="color:var(--ink-muted)">${esc(t('dNoOrders'))}</p>`
-    }
+          </thead>
+          <tbody>
+            ${filtered
+              .map(
+                (o) => `
+              <tr>
+                <td>
+                  <div class="order-code">${esc(o.order_code)}</div>
+                  <div class="cell-meta">${esc(fmtDate(o.created_at))}</div>
+                  <span class="pay-chip">${esc(payLabels[o.payment_method] || o.payment_method)}</span>
+                </td>
+                <td>
+                  <div style="font-weight:600;color:var(--ink)">${esc(o.full_name)}</div>
+                  <div class="cell-meta">${esc(o.email)} · ${esc(o.phone)}</div>
+                  <div class="cell-meta" style="color:var(--ink-2)">${esc(o.address)}, ${esc(o.city)} ${esc(o.postal_code)}, ${esc(o.country)}</div>
+                  ${o.notes ? `<div class="cell-note">${esc(o.notes)}</div>` : ''}
+                </td>
+                <td>
+                  ${o.items
+                    .map(
+                      (it) =>
+                        `<div class="garment-line"><span><b>${esc(it.product_name)}</b> · ${esc(it.size_label)}</span><span class="g-qty">&times;${it.quantity} · €${it.unit_price_eur * it.quantity}</span></div>`
+                    )
+                    .join('')}
+                </td>
+                <td>
+                  <div class="totals-col">
+                    <span>${esc(t('dSubtotal', o.items.reduce((a, x) => a + x.quantity, 0)))}: €${o.subtotal_eur}</span>
+                    ${o.kit_discount_eur ? `<span class="disc">Kit: &minus;€${o.kit_discount_eur}</span>` : ''}
+                    ${o.promo_discount_eur ? `<span class="disc">${esc(o.promo_code)}: &minus;€${o.promo_discount_eur}</span>` : ''}
+                    <span>${esc(t('dShipping'))}: ${o.shipping_eur ? '€' + o.shipping_eur : esc(t('dFree'))}</span>
+                    <span class="grand">€${o.total_eur}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="status-cell">
+                    <span class="status-pill st-${esc(o.status)}"><i></i>${esc(sLabels[o.status] || o.status)}</span>
+                    <select class="inline-select order-status-sel" data-id="${o.id}" ${(ALLOWED_STATUS_TRANSITIONS[o.status] || []).length === 0 ? 'disabled' : ''}>
+                      ${[o.status, ...(ALLOWED_STATUS_TRANSITIONS[o.status] || [])]
+                        .map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${esc(sLabels[st] || st)}</option>`)
+                        .join('')}
+                    </select>
+                  </div>
+                </td>
+              </tr>
+            `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>`
+          : `<div class="empty-state">${esc(t('dNoOrders'))}</div>`
+      }
+    </div>
   `;
 }
 
+/* ---------- Sprite Preview Painting ---------- */
 const sheetImgCache = new Map();
 function loadSheetImg(url) {
   if (!sheetImgCache.has(url)) {
@@ -280,7 +360,7 @@ function renderImageSlot(p, side) {
   return `
     <div class="media-slot">
       <div class="media-slot-head">
-        <span class="cap">${esc(sideLabel)}</span>
+        <span>${esc(sideLabel)}</span>
         <span class="badge ${customUrl ? 'red' : 'muted'}">${esc(customUrl ? t('admCustomBadge') : t('admStudioBadge'))}</span>
       </div>
       <div class="media-frame">
@@ -297,7 +377,7 @@ function renderImageSlot(p, side) {
         </label>
         ${
           customUrl
-            ? `<button type="button" class="btn sm red reset-img-btn" data-pid="${p.id}" data-side="${side}">${esc(t('admResetImg'))}</button>`
+            ? `<button type="button" class="btn sm soft-red reset-img-btn" data-pid="${p.id}" data-side="${side}">${esc(t('admResetImg'))}</button>`
             : ''
         }
       </div>
@@ -319,6 +399,7 @@ function parseVariantsInput(str) {
   return out;
 }
 
+/* ---------- Products & Stock Tab ---------- */
 function renderProductsTab() {
   const allCats = [...new Set([...BASE_CATEGORIES, ...state.products.map((p) => p.category)])];
   const pq = state.prodQuery.trim().toLowerCase();
@@ -333,9 +414,12 @@ function renderProductsTab() {
   });
 
   return `
-    <div class="orders-toolbar">
-      <div class="orders-toolbar-left">
-        <input type="search" id="admProdSearch" class="adm-search" placeholder="${esc(t('admSearchProds'))}" value="${esc(state.prodQuery)}">
+    <div class="prod-bar">
+      <div class="toolbar-left">
+        <div class="search-wrap">
+          ${ICO.search}
+          <input type="search" id="admProdSearch" class="adm-search" placeholder="${esc(t('admSearchProds'))}" value="${esc(state.prodQuery)}">
+        </div>
         <select id="admProdCatFilter" class="inline-select" aria-label="${esc(t('admCategory'))}">
           <option value="all" ${state.prodCategory === 'all' ? 'selected' : ''}>${esc(t('admAllCats'))} (${state.products.length})</option>
           ${allCats
@@ -346,9 +430,12 @@ function renderProductsTab() {
             .join('')}
         </select>
       </div>
-      <button type="button" class="btn ${state.createFormOpen ? 'line' : 'red'} sm" id="toggleCreateProdBtn">
-        ${esc(state.createFormOpen ? t('admCloseForm') : t('admAddProduct'))}
-      </button>
+      <div class="toolbar-right">
+        <button type="button" class="btn ${state.createFormOpen ? 'line' : ''} sm" id="toggleCreateProdBtn">
+          ${state.createFormOpen ? '' : ICO.plus}
+          <span>${esc(state.createFormOpen ? t('admCloseForm') : t('admAddProduct').replace(/^\+\s*/, ''))}</span>
+        </button>
+      </div>
     </div>
 
     ${
@@ -424,14 +511,14 @@ function renderProductsTab() {
           const isExp = state.expandedProds.has(p.id);
           const confirmingDel = state.confirmDelPid === p.id;
           return `
-        <div class="prod-card" data-pid="${p.id}">
+        <article class="prod-card" data-pid="${p.id}">
           <div class="prod-head">
             <div>
-              <span class="cap" style="color:var(--ink-muted)">${esc(loc.category)} · #${p.id}</span>
+              <span class="prod-cat">${esc(loc.category)} · #${p.id}</span>
               <h3>${esc(loc.name)}</h3>
             </div>
             <div class="prod-head-acts">
-              <button type="button" class="btn sm ${p.active ? 'line' : 'red'} toggle-active-btn" data-pid="${p.id}" data-active="${p.active ? 1 : 0}">
+              <button type="button" class="btn sm ${p.active ? 'line' : 'soft-red'} toggle-active-btn" data-pid="${p.id}" data-active="${p.active ? 1 : 0}">
                 ${p.active ? esc(t('admActive')) : esc(t('admHidden'))}
               </button>
               <button type="button" class="btn sm ${confirmingDel ? 'red' : 'line'} del-prod-btn" data-pid="${p.id}">
@@ -441,7 +528,7 @@ function renderProductsTab() {
           </div>
 
           <div class="prod-media-box">
-            <p class="cap" style="margin-bottom:8px;color:var(--ink-muted)">${esc(t('admImages'))}</p>
+            <p class="section-mini-label">${esc(t('admImages'))}</p>
             <div class="prod-media">
               ${renderImageSlot(p, 'front')}
               ${renderImageSlot(p, 'back')}
@@ -484,7 +571,7 @@ function renderProductsTab() {
               </div>
               <button type="button" class="btn save-prod-btn" data-pid="${p.id}">${esc(t('admSave'))}</button>
             </div>
-            <button type="button" class="cap link-mini toggle-details-btn" data-pid="${p.id}">
+            <button type="button" class="link-mini toggle-details-btn" data-pid="${p.id}">
               ${esc(isExp ? t('admHideDetails') : t('admEditDetails'))}
             </button>
             ${
@@ -506,7 +593,7 @@ function renderProductsTab() {
           </div>
 
           <div>
-            <p class="cap" style="margin-bottom:8px">${esc(t('admStockLabel', p.total_stock))}</p>
+            <p class="section-mini-label">${esc(t('admStockLabel', p.total_stock))}</p>
             <div class="stock-list">
               ${p.variants
                 .map(
@@ -527,7 +614,7 @@ function renderProductsTab() {
               <button type="submit" class="btn sm line">${esc(t('admAddSizeBtn'))}</button>
             </form>
           </div>
-        </div>
+        </article>
       `;
         })
         .join('')}
@@ -535,6 +622,7 @@ function renderProductsTab() {
   `;
 }
 
+/* ---------- Promos Tab ---------- */
 function renderPromosTab() {
   return `
     <form id="createPromoForm" class="promo-create">
@@ -552,82 +640,95 @@ function renderPromosTab() {
       <button type="submit" class="btn">${esc(t('admAddPromo'))}</button>
     </form>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>${esc(t('admColCode'))}</th>
-            <th>${esc(t('admColDesc'))}</th>
-            <th>${esc(t('admColDiscount'))}</th>
-            <th>${esc(t('admColMin'))}</th>
-            <th>${esc(t('admColStatus'))}</th>
-            <th>${esc(t('admColAction'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${state.promos
-            .map(
-              (pr) => `
+    <div class="panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <td><b>${esc(pr.code)}</b></td>
-              <td>${esc(pr.description)}</td>
-              <td>${pr.discount_type === 'percent' ? pr.discount_value + '%' : '€' + pr.discount_value}</td>
-              <td>€${pr.min_subtotal}</td>
-              <td><span class="badge ${pr.active ? '' : 'muted'}">${pr.active ? esc(t('admActive')) : esc(t('admPaused'))}</span></td>
-              <td><button type="button" class="btn sm line toggle-promo-btn" data-code="${esc(pr.code)}">${pr.active ? esc(t('admPause')) : esc(t('admActivate'))}</button></td>
+              <th>${esc(t('admColCode'))}</th>
+              <th>${esc(t('admColDesc'))}</th>
+              <th>${esc(t('admColDiscount'))}</th>
+              <th>${esc(t('admColMin'))}</th>
+              <th>${esc(t('admColStatus'))}</th>
+              <th>${esc(t('admColAction'))}</th>
             </tr>
-          `
-            )
-            .join('')}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${state.promos
+              .map(
+                (pr) => `
+              <tr>
+                <td><b style="font-variant-numeric:tabular-nums">${esc(pr.code)}</b></td>
+                <td>${esc(pr.description)}</td>
+                <td style="font-variant-numeric:tabular-nums;font-weight:500">${pr.discount_type === 'percent' ? pr.discount_value + '%' : '€' + pr.discount_value}</td>
+                <td style="font-variant-numeric:tabular-nums">€${pr.min_subtotal}</td>
+                <td><span class="badge ${pr.active ? 'ok' : 'muted'}">${pr.active ? esc(t('admActive')) : esc(t('admPaused'))}</span></td>
+                <td><button type="button" class="btn sm line toggle-promo-btn" data-code="${esc(pr.code)}">${pr.active ? esc(t('admPause')) : esc(t('admActivate'))}</button></td>
+              </tr>
+            `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
     </div>
   `;
 }
 
+/* ---------- Customers Tab ---------- */
 function renderCustomersTab() {
   const roleLabels = t('admRoleLabels') || {};
   return `
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>${esc(t('dFullName'))}</th>
-            <th>${esc(t('dEmail'))}</th>
-            <th>${esc(t('admColRole'))}</th>
-            <th>${esc(t('admColCity'))}</th>
-            <th>${esc(t('admColOrdersCount'))}</th>
-            <th>${esc(t('admColTotalSpent'))}</th>
-            <th>${esc(t('admColJoined'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${state.customers
-            .map(
-              (u) => `
+    <div class="panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <td><b>${esc(u.full_name)}</b></td>
-              <td>${esc(u.email)}<div style="font-size:12px;color:var(--ink-muted)">${esc(u.phone || '')}</div></td>
-              <td><span class="badge ${u.role === 'admin' ? 'red' : ''}">${esc(roleLabels[u.role] || u.role)}</span></td>
-              <td>${esc([u.city, u.country].filter(Boolean).join(', ') || '—')}</td>
-              <td><b>${u.order_count}</b></td>
-              <td><b>€${u.total_spent_eur}</b></td>
-              <td class="cap" style="color:var(--ink-muted)">${esc(u.created_at.slice(0, 10))}</td>
+              <th>${esc(t('dFullName'))}</th>
+              <th>${esc(t('dEmail'))}</th>
+              <th>${esc(t('admColRole'))}</th>
+              <th>${esc(t('admColCity'))}</th>
+              <th>${esc(t('admColOrdersCount'))}</th>
+              <th>${esc(t('admColTotalSpent'))}</th>
+              <th>${esc(t('admColJoined'))}</th>
             </tr>
-          `
-            )
-            .join('')}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${state.customers
+              .map(
+                (u) => `
+              <tr>
+                <td>
+                  <div class="cust-cell">
+                    <span class="cust-av">${esc(initials(u.full_name))}</span>
+                    <b>${esc(u.full_name)}</b>
+                  </div>
+                </td>
+                <td>${esc(u.email)}<div class="cell-meta">${esc(u.phone || '')}</div></td>
+                <td><span class="badge ${u.role === 'admin' ? 'red' : ''}">${esc(roleLabels[u.role] || u.role)}</span></td>
+                <td>${esc([u.city, u.country].filter(Boolean).join(', ') || '—')}</td>
+                <td style="font-variant-numeric:tabular-nums;font-weight:600">${u.order_count}</td>
+                <td style="font-variant-numeric:tabular-nums;font-weight:600">€${u.total_spent_eur}</td>
+                <td class="cell-meta">${esc(u.created_at.slice(0, 10))}</td>
+              </tr>
+            `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
     </div>
   `;
 }
 
+/* ---------- Reviews & Subscribers Tab ---------- */
 function renderCommunityTab() {
   return `
-    <div style="display:flex;flex-direction:column;gap:24px">
-      <div>
-        <h2 class="subhead" style="margin-bottom:12px">${esc(t('notesTitle'))} (${state.reviews.length})</h2>
+    <div class="community-stack">
+      <div class="panel">
+        <div class="panel-toolbar">
+          <h2 class="panel-head-title">${esc(t('notesTitle'))} (${state.reviews.length})</h2>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -645,10 +746,10 @@ function renderCommunityTab() {
                   (r) => `
                 <tr>
                   <td><b>${esc(r.product_name)}</b></td>
-                  <td>${esc(r.author_name)}<div class="cap" style="color:var(--ink-muted)">${esc(r.author_location)}</div></td>
-                  <td style="color:var(--accent);font-weight:700">${'★'.repeat(r.rating)}</td>
-                  <td><b>${esc(r.title)}</b><div style="font-size:13px;color:var(--ink-muted);margin-top:3px">${esc(r.body)}</div></td>
-                  <td><button type="button" class="btn sm red del-review-btn" data-rid="${r.id}">${esc(t('admDelete'))}</button></td>
+                  <td>${esc(r.author_name)}<div class="cell-meta">${esc(r.author_location)}</div></td>
+                  <td><span class="stars-txt">${'★'.repeat(r.rating)}</span></td>
+                  <td><b>${esc(r.title)}</b><div class="cell-meta" style="color:var(--ink-2)">${esc(r.body)}</div></td>
+                  <td><button type="button" class="btn sm soft-red del-review-btn" data-rid="${r.id}">${esc(t('admDelete'))}</button></td>
                 </tr>
               `
                 )
@@ -658,8 +759,10 @@ function renderCommunityTab() {
         </div>
       </div>
 
-      <div>
-        <h2 class="subhead" style="margin-bottom:12px">${esc(t('newsTitle'))} (${state.subscribers.length})</h2>
+      <div class="panel">
+        <div class="panel-toolbar">
+          <h2 class="panel-head-title">${esc(t('newsTitle'))} (${state.subscribers.length})</h2>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -677,7 +780,7 @@ function renderCommunityTab() {
                 <tr>
                   <td><b>${esc(s.email)}</b></td>
                   <td><span class="badge">${esc(s.lang.toUpperCase())}</span></td>
-                  <td class="cap" style="color:var(--ink-muted)">${esc(s.created_at.replace('T', ' '))}</td>
+                  <td class="cell-meta">${esc(fmtDate(s.created_at))}</td>
                   <td><button type="button" class="btn sm line del-sub-btn" data-sid="${s.id}">${esc(t('admDelete'))}</button></td>
                 </tr>
               `
@@ -691,62 +794,80 @@ function renderCommunityTab() {
   `;
 }
 
+/* ---------- Workspace Shell & Smooth Tab Rendering ---------- */
 function renderDashboard() {
   const ov = state.overview;
+  renderSidebarNav();
+
   app.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+    <header class="page-head">
       <div>
-        <p class="cap">${esc(t('seasonTop'))} · ${esc(t('seasonSub'))}</p>
-        <h1 class="headline">${esc(t('admShedLedger'))}</h1>
+        <p class="page-context">${esc(t('seasonTop'))} · ${esc(t('seasonSub'))}</p>
+        <h1 class="page-title">${esc(t('admShedLedger'))}</h1>
       </div>
-      <button type="button" class="btn line sm" id="refreshBtn">${esc(t('admRefresh'))}</button>
-    </div>
+      <div class="head-actions">
+        <button type="button" class="btn line sm" id="refreshBtn">
+          ${ICO.refresh}
+          <span>${esc(t('admRefresh'))}</span>
+        </button>
+      </div>
+    </header>
 
-    <div class="kpis">
-      <div class="kpi"><span class="cap">${esc(t('admRevenue'))}</span><span class="val">€${ov.revenue_eur}</span></div>
-      <div class="kpi"><span class="cap">${esc(t('admOrders'))}</span><span class="val">${ov.total_orders}</span></div>
-      <div class="kpi ${ov.low_stock_count > 0 ? 'warn' : ''}"><span class="cap">${esc(t('admLowStock'))}</span><span class="val">${ov.low_stock_count}</span></div>
-      <div class="kpi"><span class="cap">${esc(t('admCustomers'))}</span><span class="val">${ov.customers}</span></div>
-      <div class="kpi"><span class="cap">${esc(t('admSubscribers'))}</span><span class="val">${ov.subscribers}</span></div>
-    </div>
-
-    <div class="tabs">
-      <button type="button" class="cap ${state.tab === 'orders' ? 'on' : ''}" data-tab="orders">${esc(t('admTabOrders'))} (${state.orders.length})</button>
-      <button type="button" class="cap ${state.tab === 'products' ? 'on' : ''}" data-tab="products">${esc(t('admTabProducts'))} (${state.products.length})</button>
-      <button type="button" class="cap ${state.tab === 'promos' ? 'on' : ''}" data-tab="promos">${esc(t('admTabPromos'))} (${state.promos.length})</button>
-      <button type="button" class="cap ${state.tab === 'customers' ? 'on' : ''}" data-tab="customers">${esc(t('admTabCustomers'))} (${state.customers.length})</button>
-      <button type="button" class="cap ${state.tab === 'community' ? 'on' : ''}" data-tab="community">${esc(t('admTabCommunity'))} (${state.reviews.length + state.subscribers.length})</button>
-    </div>
-
-    <section id="tabContent">
-      ${
-        state.tab === 'orders'
-          ? renderOrdersTab()
-          : state.tab === 'products'
-          ? renderProductsTab()
-          : state.tab === 'promos'
-          ? renderPromosTab()
-          : state.tab === 'customers'
-          ? renderCustomersTab()
-          : renderCommunityTab()
-      }
+    <section class="kpis" aria-label="Key metrics">
+      <div class="kpi primary">
+        <div class="kpi-top"><span class="kpi-label">${esc(t('admRevenue'))}</span><span class="kpi-dot" aria-hidden="true"></span></div>
+        <span class="kpi-val">€${ov.revenue_eur}</span>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span class="kpi-label">${esc(t('admOrders'))}</span><span class="kpi-dot" aria-hidden="true"></span></div>
+        <span class="kpi-val">${ov.total_orders}</span>
+      </div>
+      <div class="kpi ${ov.low_stock_count > 0 ? 'warn' : ''}">
+        <div class="kpi-top"><span class="kpi-label">${esc(t('admLowStock'))}</span><span class="kpi-dot" aria-hidden="true"></span></div>
+        <span class="kpi-val">${ov.low_stock_count}</span>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span class="kpi-label">${esc(t('admCustomers'))}</span><span class="kpi-dot" aria-hidden="true"></span></div>
+        <span class="kpi-val">${ov.customers}</span>
+      </div>
+      <div class="kpi">
+        <div class="kpi-top"><span class="kpi-label">${esc(t('admSubscribers'))}</span><span class="kpi-dot" aria-hidden="true"></span></div>
+        <span class="kpi-val">${ov.subscribers}</span>
+      </div>
     </section>
+
+    <section id="tabContent"></section>
   `;
 
   app.querySelector('#refreshBtn').onclick = () => loadAll().then(() => toast('OK'));
-  app.querySelectorAll('.tabs button').forEach((b) => {
-    b.onclick = () => {
-      state.tab = b.dataset.tab;
-      renderDashboard();
-    };
-  });
+  renderTabSection();
+}
 
-  const ordSearch = app.querySelector('#admOrderSearch');
+function renderTabSection() {
+  const container = app.querySelector('#tabContent');
+  if (!container) return;
+
+  container.innerHTML =
+    state.tab === 'orders'
+      ? renderOrdersTab()
+      : state.tab === 'products'
+      ? renderProductsTab()
+      : state.tab === 'promos'
+      ? renderPromosTab()
+      : state.tab === 'customers'
+      ? renderCustomersTab()
+      : renderCommunityTab();
+
+  bindTabEvents(container);
+}
+
+function bindTabEvents(scope) {
+  const ordSearch = scope.querySelector('#admOrderSearch');
   if (ordSearch) {
     ordSearch.oninput = (e) => {
       state.orderQuery = e.target.value;
       const pos = e.target.selectionStart;
-      renderDashboard();
+      renderTabSection();
       const fresh = app.querySelector('#admOrderSearch');
       if (fresh) {
         fresh.focus();
@@ -754,15 +875,15 @@ function renderDashboard() {
       }
     };
   }
-  const ordFilter = app.querySelector('#admOrderFilter');
+  const ordFilter = scope.querySelector('#admOrderFilter');
   if (ordFilter) {
     ordFilter.onchange = (e) => {
       state.orderStatus = e.target.value;
-      renderDashboard();
+      renderTabSection();
     };
   }
 
-  app.querySelectorAll('.order-status-sel').forEach((sel) => {
+  scope.querySelectorAll('.order-status-sel').forEach((sel) => {
     sel.onchange = async () => {
       try {
         await api.adminUpdateOrderStatus(Number(sel.dataset.id), sel.value);
@@ -775,97 +896,15 @@ function renderDashboard() {
     };
   });
 
-  app.querySelectorAll('.save-prod-btn').forEach((btn) => {
-    btn.onclick = async () => {
-      const pid = Number(btn.dataset.pid);
-      const card = app.querySelector(`.prod-card[data-pid="${pid}"]`);
-      const payload = {
-        name: card.querySelector('.p-name').value.trim(),
-        category: card.querySelector('.p-cat').value,
-        price_eur: Number(card.querySelector('.p-price').value),
-        short_desc: card.querySelector('.p-desc').value.trim(),
-        composition: card.querySelector('.p-comp').value.trim(),
-      };
-      const matEl = card.querySelector('.p-mat');
-      const longEl = card.querySelector('.p-long');
-      if (matEl) payload.material_html = matEl.value.trim();
-      if (longEl) payload.long_desc_html = longEl.value.trim();
-      try {
-        await api.adminUpdateProduct(pid, payload);
-        toast(t('admProdSaved'));
-        await loadAll();
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-  });
-
-  app.querySelectorAll('.toggle-active-btn').forEach((btn) => {
-    btn.onclick = async () => {
-      const pid = Number(btn.dataset.pid);
-      const nextActive = btn.dataset.active !== '1';
-      try {
-        await api.adminUpdateProduct(pid, { active: nextActive });
-        toast('Updated');
-        await loadAll();
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-  });
-
-  app.querySelectorAll('.del-prod-btn').forEach((btn) => {
-    btn.onclick = async () => {
-      const pid = Number(btn.dataset.pid);
-      if (state.confirmDelPid !== pid) {
-        state.confirmDelPid = pid;
-        renderDashboard();
-        return;
-      }
-      try {
-        await api.adminDeleteProduct(pid);
-        state.confirmDelPid = null;
-        toast(t('admProdDeleted'));
-        await loadAll();
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-  });
-
-  app.querySelectorAll('.toggle-details-btn').forEach((btn) => {
-    btn.onclick = () => {
-      const pid = Number(btn.dataset.pid);
-      if (state.expandedProds.has(pid)) state.expandedProds.delete(pid);
-      else state.expandedProds.add(pid);
-      renderDashboard();
-    };
-  });
-
-  app.querySelectorAll('.save-stock-btn').forEach((btn) => {
-    btn.onclick = async () => {
-      const vid = Number(btn.dataset.vid);
-      const input = app.querySelector(`input[data-vid="${vid}"]`);
-      const stock = Number(input.value);
-      try {
-        await api.adminUpdateStock(vid, stock);
-        toast('Stock saved');
-        await loadAll();
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-  });
-
   if (state.tab === 'products') {
     paintAdminSpritePreviews();
 
-    const prodSearch = app.querySelector('#admProdSearch');
+    const prodSearch = scope.querySelector('#admProdSearch');
     if (prodSearch) {
       prodSearch.oninput = (e) => {
         state.prodQuery = e.target.value;
         const pos = e.target.selectionStart;
-        renderDashboard();
+        renderTabSection();
         const fresh = app.querySelector('#admProdSearch');
         if (fresh) {
           fresh.focus();
@@ -873,30 +912,30 @@ function renderDashboard() {
         }
       };
     }
-    const prodCatSel = app.querySelector('#admProdCatFilter');
+    const prodCatSel = scope.querySelector('#admProdCatFilter');
     if (prodCatSel) {
       prodCatSel.onchange = (e) => {
         state.prodCategory = e.target.value;
-        renderDashboard();
+        renderTabSection();
       };
     }
 
-    const toggleCreateBtn = app.querySelector('#toggleCreateProdBtn');
+    const toggleCreateBtn = scope.querySelector('#toggleCreateProdBtn');
     if (toggleCreateBtn) {
       toggleCreateBtn.onclick = () => {
         state.createFormOpen = !state.createFormOpen;
-        renderDashboard();
+        renderTabSection();
       };
     }
-    const cancelCreateBtn = app.querySelector('#cancelCreateProdBtn');
+    const cancelCreateBtn = scope.querySelector('#cancelCreateProdBtn');
     if (cancelCreateBtn) {
       cancelCreateBtn.onclick = () => {
         state.createFormOpen = false;
-        renderDashboard();
+        renderTabSection();
       };
     }
 
-    const createProdForm = app.querySelector('#createProductForm');
+    const createProdForm = scope.querySelector('#createProductForm');
     if (createProdForm) {
       createProdForm.onsubmit = async (e) => {
         e.preventDefault();
@@ -935,7 +974,89 @@ function renderDashboard() {
       };
     }
 
-    app.querySelectorAll('.add-var-form').forEach((form) => {
+    scope.querySelectorAll('.save-prod-btn').forEach((btn) => {
+      btn.onclick = async () => {
+        const pid = Number(btn.dataset.pid);
+        const card = scope.querySelector(`.prod-card[data-pid="${pid}"]`);
+        const payload = {
+          name: card.querySelector('.p-name').value.trim(),
+          category: card.querySelector('.p-cat').value,
+          price_eur: Number(card.querySelector('.p-price').value),
+          short_desc: card.querySelector('.p-desc').value.trim(),
+          composition: card.querySelector('.p-comp').value.trim(),
+        };
+        const matEl = card.querySelector('.p-mat');
+        const longEl = card.querySelector('.p-long');
+        if (matEl) payload.material_html = matEl.value.trim();
+        if (longEl) payload.long_desc_html = longEl.value.trim();
+        try {
+          await api.adminUpdateProduct(pid, payload);
+          toast(t('admProdSaved'));
+          await loadAll();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      };
+    });
+
+    scope.querySelectorAll('.toggle-active-btn').forEach((btn) => {
+      btn.onclick = async () => {
+        const pid = Number(btn.dataset.pid);
+        const nextActive = btn.dataset.active !== '1';
+        try {
+          await api.adminUpdateProduct(pid, { active: nextActive });
+          toast('Updated');
+          await loadAll();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      };
+    });
+
+    scope.querySelectorAll('.del-prod-btn').forEach((btn) => {
+      btn.onclick = async () => {
+        const pid = Number(btn.dataset.pid);
+        if (state.confirmDelPid !== pid) {
+          state.confirmDelPid = pid;
+          renderTabSection();
+          return;
+        }
+        try {
+          await api.adminDeleteProduct(pid);
+          state.confirmDelPid = null;
+          toast(t('admProdDeleted'));
+          await loadAll();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      };
+    });
+
+    scope.querySelectorAll('.toggle-details-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const pid = Number(btn.dataset.pid);
+        if (state.expandedProds.has(pid)) state.expandedProds.delete(pid);
+        else state.expandedProds.add(pid);
+        renderTabSection();
+      };
+    });
+
+    scope.querySelectorAll('.save-stock-btn').forEach((btn) => {
+      btn.onclick = async () => {
+        const vid = Number(btn.dataset.vid);
+        const input = scope.querySelector(`input[data-vid="${vid}"]`);
+        const stock = Number(input.value);
+        try {
+          await api.adminUpdateStock(vid, stock);
+          toast('Stock saved');
+          await loadAll();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      };
+    });
+
+    scope.querySelectorAll('.add-var-form').forEach((form) => {
       form.onsubmit = async (e) => {
         e.preventDefault();
         const pid = Number(form.dataset.pid);
@@ -952,7 +1073,7 @@ function renderDashboard() {
       };
     });
 
-    app.querySelectorAll('.del-var-btn').forEach((btn) => {
+    scope.querySelectorAll('.del-var-btn').forEach((btn) => {
       btn.onclick = async () => {
         try {
           await api.adminDeleteVariant(Number(btn.dataset.vid));
@@ -964,7 +1085,7 @@ function renderDashboard() {
       };
     });
 
-    app.querySelectorAll('.img-file-input').forEach((inp) => {
+    scope.querySelectorAll('.img-file-input').forEach((inp) => {
       inp.onchange = async () => {
         const file = inp.files && inp.files[0];
         if (!file) return;
@@ -983,7 +1104,7 @@ function renderDashboard() {
       };
     });
 
-    app.querySelectorAll('.reset-img-btn').forEach((btn) => {
+    scope.querySelectorAll('.reset-img-btn').forEach((btn) => {
       btn.onclick = async () => {
         const pid = Number(btn.dataset.pid);
         const side = btn.dataset.side;
@@ -997,7 +1118,7 @@ function renderDashboard() {
       };
     });
 
-    app.querySelectorAll('.img-url-form').forEach((form) => {
+    scope.querySelectorAll('.img-url-form').forEach((form) => {
       form.onsubmit = async (e) => {
         e.preventDefault();
         const pid = Number(form.dataset.pid);
@@ -1015,7 +1136,7 @@ function renderDashboard() {
     });
   }
 
-  const createPromoForm = app.querySelector('#createPromoForm');
+  const createPromoForm = scope.querySelector('#createPromoForm');
   if (createPromoForm) {
     const typeSel = createPromoForm.querySelector('#promoTypeSel');
     const valInput = createPromoForm.querySelector('#promoValueInput');
@@ -1047,7 +1168,7 @@ function renderDashboard() {
     };
   }
 
-  app.querySelectorAll('.toggle-promo-btn').forEach((btn) => {
+  scope.querySelectorAll('.toggle-promo-btn').forEach((btn) => {
     btn.onclick = async () => {
       try {
         await api.adminTogglePromo(btn.dataset.code);
@@ -1059,7 +1180,7 @@ function renderDashboard() {
     };
   });
 
-  app.querySelectorAll('.del-review-btn').forEach((btn) => {
+  scope.querySelectorAll('.del-review-btn').forEach((btn) => {
     btn.onclick = async () => {
       try {
         await api.adminDeleteReview(Number(btn.dataset.rid));
@@ -1071,7 +1192,7 @@ function renderDashboard() {
     };
   });
 
-  app.querySelectorAll('.del-sub-btn').forEach((btn) => {
+  scope.querySelectorAll('.del-sub-btn').forEach((btn) => {
     btn.onclick = async () => {
       try {
         await api.adminDeleteSubscriber(Number(btn.dataset.sid));
@@ -1087,7 +1208,7 @@ function renderDashboard() {
 logoutBtn.onclick = async () => {
   await api.logout();
   toast(t('dSignOut'));
-  await loadAll();
+  window.location.replace('/login?next=/admin&mode=admin');
 };
 
 loadAll().catch((err) => {
