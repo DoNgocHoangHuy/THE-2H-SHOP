@@ -44,7 +44,7 @@ def test_health_security_headers_and_self_hosted_webp_assets(client: TestClient)
     assert res.headers["x-frame-options"] == "SAMEORIGIN"
 
     # Storefront, Login & Admin HTML + JS must never leak hardcoded admin passwords
-    for page_path in ["/", "/login", "/register", "/admin", "/css/login.css", "/js/login.js", "/js/admin.js", "/js/drawers.js"]:
+    for page_path in ["/", "/login", "/register", "/admin/login", "/admin", "/css/login.css", "/js/login.js", "/js/admin.js", "/js/drawers.js"]:
         resp = client.get(page_path)
         assert resp.status_code == 200
         text = resp.text
@@ -168,7 +168,7 @@ def test_empty_look_does_not_infinite_loop(client: TestClient):
     assert res.json()["item_count"] == 1
 
     # Deleting all products of another look via admin also deletes/prunes the empty look cleanly
-    login = client.post("/api/auth/login", json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD})
+    login = client.post("/api/auth/admin/login", json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD})
     assert login.status_code == 200
     for pid in (1, 3):  # Look 1 garments
         assert client.delete(f"/api/admin/products/{pid}").status_code == 200
@@ -238,7 +238,7 @@ def test_hidden_product_in_cart_blocked_at_checkout(client: TestClient):
 
     # Admin hides product 4 in a separate session
     with TestClient(app) as admin_c:
-        assert admin_c.post("/api/auth/login", json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}).status_code == 200
+        assert admin_c.post("/api/auth/admin/login", json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}).status_code == 200
         assert admin_c.patch("/api/admin/products/4", json={"active": False}).status_code == 200
 
     # Shopper tries to checkout -> rejected with 409 and stock untouched
@@ -462,8 +462,8 @@ def test_admin_crud_state_machine_promo_cap_and_csv_formula_safety(client: TestC
     assert evil_ord.status_code == 200
     evil_order_id = evil_ord.json()["order"]["id"]
 
-    # Admin login via env credentials
-    login = client.post("/api/auth/login", json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD})
+    # Admin login strictly through dedicated Admin Portal endpoint
+    login = client.post("/api/auth/admin/login", json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD})
     assert login.status_code == 200
     assert login.json()["user"]["role"] == "admin"
 
@@ -487,13 +487,16 @@ def test_admin_crud_state_machine_promo_cap_and_csv_formula_safety(client: TestC
     tog = client.patch("/api/admin/promos/FULL100/toggle")
     assert tog.status_code == 200 and tog.json()["promo"]["active"] == 0
 
-    # Audit #10: Strict forward-only order status transitions + stock restore/re-deduct
-    # Pending -> Shipped skip is rejected (400)
-    assert client.patch(f"/api/admin/orders/{evil_order_id}/status", json={"status": "shipped"}).status_code == 400
+    # Audit #10: Forward-only order status progression across all 5 stages (never backwards, never cancel after shipped)
+    # Forward jump pending -> shipped is allowed, then shipped -> confirmed or cancelled is strictly blocked (400)
+    assert client.patch(f"/api/admin/orders/{evil_order_id}/status", json={"status": "shipped"}).status_code == 200
+    assert client.patch(f"/api/admin/orders/{evil_order_id}/status", json={"status": "confirmed"}).status_code == 400
+    assert client.patch(f"/api/admin/orders/{evil_order_id}/status", json={"status": "cancelled"}).status_code == 400
 
     # Seeded order 2H-2027-E5F6G7H8 starts as 'confirmed' (contains Clay Overshirt M x1)
     orders = client.get("/api/admin/orders").json()["orders"]
     o2 = [o for o in orders if o["order_code"] == "2H-2027-E5F6G7H8"][0]
+    assert client.patch(f"/api/admin/orders/{o2['id']}/status", json={"status": "pending"}).status_code == 400
     stock_before_cancel = client.get("/api/catalog/products/1").json()["stock_by_size"]["M"]
     assert client.patch(f"/api/admin/orders/{o2['id']}/status", json={"status": "cancelled"}).status_code == 200
     assert client.get("/api/catalog/products/1").json()["stock_by_size"]["M"] == stock_before_cancel + 1
@@ -503,7 +506,7 @@ def test_admin_crud_state_machine_promo_cap_and_csv_formula_safety(client: TestC
     assert client.patch(f"/api/admin/orders/{o2['id']}/status", json={"status": "pending"}).status_code == 200
     assert client.get("/api/catalog/products/1").json()["stock_by_size"]["M"] == stock_before_cancel
 
-    # Forward chain: pending -> confirmed -> packed -> shipped -> delivered
+    # Full 5-stage forward chain: pending -> confirmed -> packed -> shipped -> delivered
     for st in ("confirmed", "packed", "shipped", "delivered"):
         assert client.patch(f"/api/admin/orders/{o2['id']}/status", json={"status": st}).status_code == 200
 
@@ -617,18 +620,59 @@ def test_rate_limiting_and_https_secure_cookie(client: TestClient, monkeypatch: 
         assert r.status_code == 404
     assert client.post("/api/orders/lookup", json={"order_code": "2H-2027-ZZZZZZZZ", "contact": "a@b.com"}).status_code == 429
 
-    # HTTPS proxy header activates Secure cookie flag on session and cart cookies
+    # HTTPS proxy header activates Secure cookie flag on both member and admin cookies
     reset_rate_limits()
     login_https = client.post(
-        "/api/auth/login",
+        "/api/auth/admin/login",
         json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD},
         headers={"x-forwarded-proto": "https"},
     )
     assert login_https.status_code == 200
     set_cookie = login_https.headers.get("set-cookie", "")
-    assert "the2h_session=" in set_cookie
+    assert "the2h_admin_session=" in set_cookie
     assert "HttpOnly" in set_cookie
     assert "Secure" in set_cookie
+
+
+def test_strict_role_login_portal_isolation(client: TestClient):
+    """Admin cannot sign in via member portal (/api/auth/login), customer cannot sign in via admin portal, cookies stay isolated."""
+    # Admin blocked from member login portal
+    admin_on_member = client.post(
+        "/api/auth/login",
+        json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD},
+    )
+    assert admin_on_member.status_code == 403
+    assert client.get("/api/auth/me").json()["user"] is None
+
+    # Customer blocked from admin login portal
+    cust_on_admin = client.post(
+        "/api/auth/admin/login",
+        json={"email": "gardener@the2h.shop", "password": "plant2027"},
+    )
+    assert cust_on_admin.status_code == 403
+    assert client.get("/api/auth/admin/me").json()["user"] is None
+    assert client.get("/api/admin/overview").status_code == 403
+
+    # Admin logs into admin portal -> admin cookie active, storefront member session stays None!
+    admin_ok = client.post(
+        "/api/auth/admin/login",
+        json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD},
+    )
+    assert admin_ok.status_code == 200
+    assert client.get("/api/auth/admin/me").json()["user"]["role"] == "admin"
+    assert client.get("/api/auth/me").json()["user"] is None
+    assert client.get("/api/admin/overview").status_code == 200
+
+    # Customer logs into member portal in a separate client -> member session works, admin endpoints 403
+    with TestClient(app) as member_c:
+        mem_ok = member_c.post(
+            "/api/auth/login",
+            json={"email": "gardener@the2h.shop", "password": "plant2027"},
+        )
+        assert mem_ok.status_code == 200
+        assert member_c.get("/api/auth/me").json()["user"]["role"] == "customer"
+        assert member_c.get("/api/auth/admin/me").json()["user"] is None
+        assert member_c.get("/api/admin/overview").status_code == 403
 
 
 def test_production_mode_no_demo_seed_and_stale_cart_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

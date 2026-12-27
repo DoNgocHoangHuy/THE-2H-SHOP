@@ -15,6 +15,7 @@ from fastapi import HTTPException, Request, Response
 from backend.database import cleanup_stale_sessions, db_session, utc_now
 
 SESSION_COOKIE = "the2h_session"
+ADMIN_SESSION_COOKIE = "the2h_admin_session"
 CART_COOKIE = "the2h_cart"
 SESSION_DAYS = 14
 
@@ -90,7 +91,12 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_user_session(user_id: int, request: Request, response: Response) -> str:
+def create_user_session(
+    user_id: int,
+    request: Request,
+    response: Response,
+    cookie_name: str = SESSION_COOKIE,
+) -> str:
     token = secrets.token_urlsafe(32)
     now = datetime.now(timezone.utc)
     expires = (now + timedelta(days=SESSION_DAYS)).isoformat(timespec="seconds")
@@ -100,7 +106,7 @@ def create_user_session(user_id: int, request: Request, response: Response) -> s
             (token, user_id, expires, now.isoformat(timespec="seconds")),
         )
     response.set_cookie(
-        key=SESSION_COOKIE,
+        key=cookie_name,
         value=token,
         httponly=True,
         secure=is_secure_cookie(request),
@@ -111,16 +117,20 @@ def create_user_session(user_id: int, request: Request, response: Response) -> s
     return token
 
 
-def clear_user_session(request: Request, response: Response) -> None:
-    token = request.cookies.get(SESSION_COOKIE)
+def clear_user_session(
+    request: Request,
+    response: Response,
+    cookie_name: str = SESSION_COOKIE,
+) -> None:
+    token = request.cookies.get(cookie_name)
     if token:
         with db_session() as conn:
             conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(cookie_name, path="/")
 
 
-def get_current_user(request: Request) -> Optional[dict]:
-    token = request.cookies.get(SESSION_COOKIE)
+def get_current_user(request: Request, cookie_name: str = SESSION_COOKIE) -> Optional[dict]:
+    token = request.cookies.get(cookie_name)
     if not token:
         return None
     with db_session() as conn:
@@ -141,7 +151,16 @@ def get_current_user(request: Request) -> Optional[dict]:
             return None
         user = dict(row)
         user.pop("expires_at", None)
+        # Keep member sessions strictly isolated from admin sessions
+        if cookie_name == SESSION_COOKIE and user["role"] != "customer":
+            return None
+        if cookie_name == ADMIN_SESSION_COOKIE and user["role"] != "admin":
+            return None
         return user
+
+
+def get_current_admin(request: Request) -> Optional[dict]:
+    return get_current_user(request, cookie_name=ADMIN_SESSION_COOKIE)
 
 
 def require_user(request: Request) -> dict:
@@ -152,7 +171,7 @@ def require_user(request: Request) -> dict:
 
 
 def require_admin(request: Request) -> dict:
-    user = get_current_user(request)
+    user = get_current_admin(request)
     if not user or user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Admin access required.")
     return user

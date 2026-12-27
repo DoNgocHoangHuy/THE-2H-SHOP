@@ -70,7 +70,7 @@ export const api = {
       body: JSON.stringify({ order_code, contact }),
     }),
 
-  // Auth
+  // Auth (Member portal — the2h_session)
   me: () => request('/api/auth/me'),
   login: (email, password) =>
     request('/api/auth/login', {
@@ -88,6 +88,15 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+
+  // Auth (Dedicated Admin portal — the2h_admin_session)
+  adminMe: () => request('/api/auth/admin/me'),
+  adminLogin: (email, password) =>
+    request('/api/auth/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  adminLogout: () => request('/api/auth/admin/logout', { method: 'POST' }),
 
   // Reviews & Newsletter
   getReviews: (productId = null) =>

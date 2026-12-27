@@ -32,10 +32,11 @@ function toast(msg, isErr = false) {
 
 const BASE_CATEGORIES = ['Coats', 'Shirts', 'Dungarees', 'Aprons', 'Trousers', 'Vests', 'Knitwear', 'Shorts'];
 
+const STATUS_FLOW = ['pending', 'confirmed', 'packed', 'shipped', 'delivered'];
 const ALLOWED_STATUS_TRANSITIONS = {
-  pending: ['confirmed', 'cancelled'],
-  confirmed: ['packed', 'cancelled'],
-  packed: ['shipped', 'cancelled'],
+  pending: ['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'],
+  confirmed: ['packed', 'shipped', 'delivered', 'cancelled'],
+  packed: ['shipped', 'delivered', 'cancelled'],
   shipped: ['delivered'],
   delivered: [],
   cancelled: ['pending'],
@@ -168,10 +169,10 @@ window.addEventListener('loamy:langchange', () => {
 
 async function loadAll() {
   syncChrome();
-  const meRes = await api.me();
+  const meRes = await api.adminMe();
   state.user = meRes.user;
   if (!state.user || state.user.role !== 'admin') {
-    window.location.replace('/login?next=/admin&mode=admin');
+    window.location.replace('/admin/login');
     return;
   }
   syncChrome();
@@ -281,10 +282,18 @@ function renderOrdersTab() {
                 <td>
                   <div class="status-cell">
                     <span class="status-pill st-${esc(o.status)}"><i></i>${esc(sLabels[o.status] || o.status)}</span>
+                    <div class="order-progress ${o.status === 'cancelled' ? 'cancelled' : ''}" aria-label="Order progress">
+                      ${STATUS_FLOW.map((step, idx) => {
+                        const curIdx = STATUS_FLOW.indexOf(o.status);
+                        const cls = o.status === 'cancelled' ? '' : idx < curIdx ? 'done' : idx === curIdx ? 'cur' : '';
+                        return `<span class="${cls}" title="${esc(sLabels[step] || step)}"></span>`;
+                      }).join('')}
+                    </div>
                     <select class="inline-select order-status-sel" data-id="${o.id}" ${(ALLOWED_STATUS_TRANSITIONS[o.status] || []).length === 0 ? 'disabled' : ''}>
-                      ${[o.status, ...(ALLOWED_STATUS_TRANSITIONS[o.status] || [])]
-                        .map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${esc(sLabels[st] || st)}</option>`)
-                        .join('')}
+                      ${STATUSES.map((st) => {
+                        const allowed = st === o.status || (ALLOWED_STATUS_TRANSITIONS[o.status] || []).includes(st);
+                        return `<option value="${st}" ${o.status === st ? 'selected' : ''} ${allowed ? '' : 'disabled'}>${esc(sLabels[st] || st)}</option>`;
+                      }).join('')}
                     </select>
                   </div>
                 </td>
@@ -1206,9 +1215,9 @@ function bindTabEvents(scope) {
 }
 
 logoutBtn.onclick = async () => {
-  await api.logout();
+  await api.adminLogout();
   toast(t('dSignOut'));
-  window.location.replace('/login?next=/admin&mode=admin');
+  window.location.replace('/admin/login');
 };
 
 loadAll().catch((err) => {

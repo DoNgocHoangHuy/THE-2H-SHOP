@@ -524,9 +524,9 @@ def admin_list_orders():
 
 
 ALLOWED_STATUS_TRANSITIONS = {
-    "pending": {"confirmed", "cancelled"},
-    "confirmed": {"packed", "cancelled"},
-    "packed": {"shipped", "cancelled"},
+    "pending": {"confirmed", "packed", "shipped", "delivered", "cancelled"},
+    "confirmed": {"packed", "shipped", "delivered", "cancelled"},
+    "packed": {"shipped", "delivered", "cancelled"},
     "shipped": {"delivered"},
     "delivered": set(),
     "cancelled": {"pending"},

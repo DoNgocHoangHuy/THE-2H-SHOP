@@ -651,8 +651,24 @@ tbody tr:last-child td{border-bottom:0}
   font-size:12.5px;
   padding:0 28px 0 10px;
   width:100%;
-  max-width:154px;
+  max-width:164px;
 }
+.order-progress{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:4px;
+  width:100%;
+  max-width:164px;
+}
+.order-progress span{
+  height:4px;
+  border-radius:999px;
+  background:var(--hair-med);
+  transition:background-color .16s var(--ease);
+}
+.order-progress span.done{background:var(--ink)}
+.order-progress span.cur{background:var(--accent)}
+.order-progress.cancelled span{background:var(--st-cancelled-dot);opacity:.35}
 
 /* Badges */
 .badge{

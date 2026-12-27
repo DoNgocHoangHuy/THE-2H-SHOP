@@ -57,12 +57,16 @@ const FEATURED_LOOKS = [
 const params = new URLSearchParams(window.location.search);
 const rawNext = params.get('next') || '';
 const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
-const isAdminGate = params.get('mode') === 'admin' || safeNext === '/admin';
+const isAdminGate =
+  window.location.pathname === '/admin/login' ||
+  params.get('mode') === 'admin' ||
+  safeNext === '/admin';
 
 const state = {
   mode: window.location.pathname === '/register' && !isAdminGate ? 'register' : 'login',
   user: null,
   error: '',
+  suggestAdminPortal: false,
   busy: false,
   lookIdx: 0,
   showPass: false,
@@ -218,9 +222,11 @@ function renderAuth() {
     `;
 
     root.querySelector('#signOutBtn').onclick = async () => {
-      await api.logout();
+      if (isAdminGate) await api.adminLogout();
+      else await api.logout();
       state.user = null;
       state.error = '';
+      state.suggestAdminPortal = false;
       toast(t('dSignOut'));
       renderAuth();
     };
@@ -265,7 +271,18 @@ function renderAuth() {
     }
 
     ${nonAdminNotice}
-    ${state.error ? `<div class="auth-alert" role="alert">${esc(state.error)}</div>` : ''}
+    ${
+      state.error
+        ? `<div class="auth-alert" role="alert">
+            ${esc(state.error)}
+            ${
+              state.suggestAdminPortal
+                ? `<div style="margin-top:10px"><a href="/admin/login" class="secondary-btn" style="height:36px;font-size:13px">${esc(t('loginGoAdminPortal'))}</a></div>`
+                : ''
+            }
+          </div>`
+        : ''
+    }
 
     ${
       state.mode === 'login' || isAdminGate
@@ -399,24 +416,30 @@ function renderAuth() {
       const fd = new FormData(loginForm);
       state.busy = true;
       state.error = '';
+      state.suggestAdminPortal = false;
       renderAuth();
       try {
-        const res = await api.login(String(fd.get('email') || '').trim(), String(fd.get('password') || ''));
+        const email = String(fd.get('email') || '').trim();
+        const password = String(fd.get('password') || '');
+        const res = isAdminGate
+          ? await api.adminLogin(email, password)
+          : await api.login(email, password);
         state.user = res.user;
-        if (isAdminGate && res.user.role !== 'admin') {
-          state.busy = false;
-          state.error = t('loginAdminRoleNeed');
-          renderAuth();
-          return;
-        }
         toast(t('loginSuccess'));
-        const dest = safeNext || (res.user.role === 'admin' ? '/admin' : '/');
+        const dest = isAdminGate ? (safeNext || '/admin') : (safeNext && safeNext !== '/admin' ? safeNext : '/');
         setTimeout(() => {
           window.location.href = dest;
         }, 260);
       } catch (err) {
         state.busy = false;
-        state.error = err.message || 'Sign in failed';
+        if (!isAdminGate && err.status === 403) {
+          state.error = t('loginAdminPortalOnly');
+          state.suggestAdminPortal = true;
+        } else if (isAdminGate && err.status === 403) {
+          state.error = t('loginAdminRoleNeed');
+        } else {
+          state.error = err.message || 'Sign in failed';
+        }
         renderAuth();
       }
     };
@@ -473,7 +496,7 @@ async function boot() {
   // Preload second sheet quietly for smooth look cycling
   loadSheet(FEATURED_LOOKS[1].sheet).catch(() => {});
   try {
-    const me = await api.me();
+    const me = isAdminGate ? await api.adminMe() : await api.me();
     state.user = me.user;
   } catch {
     state.user = null;

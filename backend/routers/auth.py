@@ -6,9 +6,11 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from backend.database import db_session, utc_now
 from backend.models import LoginRequest, RegisterRequest, UpdateProfileRequest
 from backend.security import (
+    ADMIN_SESSION_COOKIE,
     clear_user_session,
     create_user_session,
     enforce_rate_limit,
+    get_current_admin,
     get_current_user,
     hash_password,
     require_user,
@@ -63,28 +65,37 @@ def register(payload: RegisterRequest, request: Request, response: Response):
     return {"user": dict(row)}
 
 
+def _serialize_user_row(row) -> dict:
+    return {
+        "id": row["id"],
+        "email": row["email"],
+        "full_name": row["full_name"],
+        "phone": row["phone"],
+        "address": row["address"],
+        "city": row["city"],
+        "postal_code": row["postal_code"],
+        "country": row["country"],
+        "role": row["role"],
+        "email_verified": row["email_verified"],
+        "created_at": row["created_at"],
+    }
+
+
 @router.post("/login")
 def login(payload: LoginRequest, request: Request, response: Response):
+    """Customer/member login endpoint — rejects administrator accounts."""
     enforce_rate_limit(request, "auth_login", limit=10, window_seconds=300)
     email = payload.email.strip().lower()
     with db_session() as conn:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if not row or not verify_password(payload.password, row["password_hash"]):
             raise HTTPException(status_code=401, detail="Invalid email or password.")
-
-        user = {
-            "id": row["id"],
-            "email": row["email"],
-            "full_name": row["full_name"],
-            "phone": row["phone"],
-            "address": row["address"],
-            "city": row["city"],
-            "postal_code": row["postal_code"],
-            "country": row["country"],
-            "role": row["role"],
-            "email_verified": row["email_verified"],
-            "created_at": row["created_at"],
-        }
+        if row["role"] != "customer":
+            raise HTTPException(
+                status_code=403,
+                detail="Admin accounts cannot sign in on the member portal. Please use /admin/login.",
+            )
+        user = _serialize_user_row(row)
 
     create_user_session(user["id"], request, response)
     return {"user": user}
@@ -93,6 +104,34 @@ def login(payload: LoginRequest, request: Request, response: Response):
 @router.post("/logout")
 def logout(request: Request, response: Response):
     clear_user_session(request, response)
+    return {"ok": True}
+
+
+@router.get("/admin/me")
+def admin_me(request: Request):
+    return {"user": get_current_admin(request)}
+
+
+@router.post("/admin/login")
+def admin_login(payload: LoginRequest, request: Request, response: Response):
+    """Dedicated Studio Admin login endpoint — strictly accepts administrator accounts only."""
+    enforce_rate_limit(request, "admin_login", limit=10, window_seconds=300)
+    email = payload.email.strip().lower()
+    with db_session() as conn:
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        if not row or not verify_password(payload.password, row["password_hash"]):
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+        if row["role"] != "admin":
+            raise HTTPException(status_code=403, detail="Administrator role required.")
+        user = _serialize_user_row(row)
+
+    create_user_session(user["id"], request, response, cookie_name=ADMIN_SESSION_COOKIE)
+    return {"user": user}
+
+
+@router.post("/admin/logout")
+def admin_logout(request: Request, response: Response):
+    clear_user_session(request, response, cookie_name=ADMIN_SESSION_COOKIE)
     return {"ok": True}
 
 
