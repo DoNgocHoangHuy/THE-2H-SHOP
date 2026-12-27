@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+data/loamy.db
+data/loamy.db-wal
+data/loamy.db-shm
+data/_ref_new/
+frontend/assets/uploads/*
+!frontend/assets/uploads/.gitkeep
+.DS_Store
+Thumbs.db

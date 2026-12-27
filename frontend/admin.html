@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 2H | Admin Ledger</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23b3121d'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23fff' font-family='Arial,sans-serif' font-weight='800' font-size='15' letter-spacing='-0.5'%3E2H%3C/text%3E%3C/svg%3E">
+<script>
+  try {
+    const t = localStorage.getItem('loamy_theme');
+    if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+    const l = localStorage.getItem('loamy_lang');
+    if (l === 'vi' || l === 'en') document.documentElement.lang = l;
+  } catch {}
+</script>
+<link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="tb-left">
+    <a href="/" class="logo">The 2H</a>
+    <span class="cap sep" id="admSep">/ Admin Ledger</span>
+  </div>
+  <div class="tb-right">
+    <button id="admLangBtn" class="pill-toggle cap" type="button">VI</button>
+    <button id="admThemeBtn" class="pill-toggle cap" type="button"><span class="swatch"></span><span id="admThemeLabel">Dark</span></button>
+    <a href="/" class="cap link-btn" id="admBackLink">&larr; Storefront</a>
+    <button id="adminLogoutBtn" class="cap link-btn" type="button" hidden>Sign Out</button>
+  </div>
+</header>
+
+<main id="app" class="wrap">
+  <p class="cap">Loading...</p>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>
