@@ -1,23 +1,34 @@
-"""Order checkout, customer history, and public order tracking endpoints."""
+"""Order checkout, customer history, and verified public order tracking endpoints."""
 from __future__ import annotations
 
+import hmac
+import re
 import secrets
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from backend.database import db_session, utc_now
-from backend.models import CheckoutRequest
+from backend.models import CheckoutRequest, OrderLookupRequest
 from backend.routers.cart import compute_cart
-from backend.security import get_current_user, get_or_create_cart_token, require_user
+from backend.security import (
+    enforce_rate_limit,
+    get_current_user,
+    get_or_create_cart_token,
+    require_user,
+)
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
+_ORDER_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
 
 def _generate_order_code(conn) -> str:
+    """Generate an unguessable 8-character alphanumeric order reference (32^8 space)."""
     for _ in range(20):
-        code = f"LMY-2027-{secrets.randbelow(9000) + 1000}"
+        suffix = "".join(secrets.choice(_ORDER_ALPHABET) for _ in range(8))
+        code = f"2H-2027-{suffix}"
         if not conn.execute("SELECT 1 FROM orders WHERE order_code = ?", (code,)).fetchone():
             return code
-    return f"LMY-2027-{secrets.token_hex(3).upper()}"
+    return f"2H-2027-{secrets.token_hex(5).upper()}"
 
 
 def _serialize_order(conn, row) -> dict:
@@ -35,45 +46,89 @@ def _serialize_order(conn, row) -> dict:
     return data
 
 
+def _normalize_phone(phone: str) -> str:
+    return re.sub(r"\D+", "", phone or "")
+
+
+def _contact_matches(order_row, contact: str) -> bool:
+    c = (contact or "").strip()
+    if not c:
+        return False
+    if "@" in c:
+        return hmac.compare_digest(c.lower(), (order_row["email"] or "").strip().lower())
+    c_digits = _normalize_phone(c)
+    o_digits = _normalize_phone(order_row["phone"] or "")
+    return len(c_digits) >= 6 and hmac.compare_digest(c_digits, o_digits)
+
+
+def _mask_public_order(order: dict) -> dict:
+    """Mask personal details on public tracking responses even after contact verification."""
+    em = order.get("email") or ""
+    if "@" in em:
+        local, domain = em.split("@", 1)
+        order["email"] = (local[:2] + "***@" + domain) if len(local) > 2 else ("***@" + domain)
+    ph = order.get("phone") or ""
+    order["phone"] = "***" + ph[-4:] if len(ph) >= 4 else "***"
+    addr = order.get("address") or ""
+    order["address"] = (addr[:4] + "***") if len(addr) > 4 else "***"
+    name = order.get("full_name") or ""
+    parts = name.split()
+    order["full_name"] = " ".join(p[0] + "***" if len(p) > 1 else p for p in parts) if parts else "***"
+    return order
+
+
 @router.post("")
 def place_order(payload: CheckoutRequest, request: Request, response: Response):
     token = get_or_create_cart_token(request, response)
     user = get_current_user(request)
 
-    with db_session() as conn:
+    # Acquire IMMEDIATE write lock so concurrent checkouts serialize cleanly with zero overselling
+    with db_session(immediate=True) as conn:
         cart = compute_cart(conn, token)
         if not cart["items"]:
             raise HTTPException(status_code=400, detail="Your tote is empty.")
 
-        # Verify stock atomically before committing order
+        # Validate active visibility and deduct stock atomically using conditional WHERE stock >= ?
         for item in cart["items"]:
-            var = conn.execute(
-                "SELECT id, stock FROM product_variants WHERE product_id = ? AND size_label = ?",
-                (item["product_id"], item["size_label"]),
+            prod = conn.execute(
+                "SELECT active FROM products WHERE id = ?",
+                (item["product_id"],),
             ).fetchone()
-            if not var or var["stock"] < item["quantity"]:
+            if not prod or not prod["active"]:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{item['name']} is no longer available for purchase.",
+                )
+
+            upd = conn.execute(
+                """
+                UPDATE product_variants
+                SET stock = stock - ?
+                WHERE product_id = ? AND size_label = ? AND stock >= ?
+                """,
+                (item["quantity"], item["product_id"], item["size_label"], item["quantity"]),
+            )
+            if upd.rowcount != 1:
+                var = conn.execute(
+                    "SELECT stock FROM product_variants WHERE product_id = ? AND size_label = ?",
+                    (item["product_id"], item["size_label"]),
+                ).fetchone()
                 avail = var["stock"] if var else 0
                 raise HTTPException(
                     status_code=409,
                     detail=f"Not enough stock for {item['name']} ({item['size_label']}). Available: {avail}.",
                 )
 
-        # Deduct stock
-        for item in cart["items"]:
-            conn.execute(
-                "UPDATE product_variants SET stock = stock - ? WHERE product_id = ? AND size_label = ?",
-                (item["quantity"], item["product_id"], item["size_label"]),
-            )
-
         order_code = _generate_order_code(conn)
         now = utc_now()
+        # All newly placed orders start as 'pending' until payment/fulfillment is confirmed
         cur = conn.execute(
             """
             INSERT INTO orders (
                 order_code, user_id, email, full_name, phone, address, city, postal_code, country,
                 payment_method, status, subtotal_eur, kit_discount_eur, promo_code, promo_discount_eur,
                 shipping_eur, total_eur, notes, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 order_code,
@@ -149,27 +204,45 @@ def place_order(payload: CheckoutRequest, request: Request, response: Response):
 
 @router.get("")
 def list_my_orders(request: Request):
+    """Return ONLY orders belonging to this authenticated user_id (never unverified guest email match)."""
     user = require_user(request)
     with db_session() as conn:
         rows = conn.execute(
-            "SELECT * FROM orders WHERE user_id = ? OR email = ? ORDER BY id DESC",
-            (user["id"], user["email"]),
+            "SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC",
+            (user["id"],),
         ).fetchall()
         return {"orders": [_serialize_order(conn, r) for r in rows]}
 
 
-@router.get("/lookup/{order_code}")
-def lookup_order(order_code: str):
+def _do_verified_lookup(order_code: str, contact: str, request: Request) -> dict:
+    enforce_rate_limit(request, "order_lookup", limit=10, window_seconds=300)
     code = order_code.strip().upper()
+    if not contact or not contact.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Please provide the email or phone number used when placing this order.",
+        )
     with db_session() as conn:
         row = conn.execute("SELECT * FROM orders WHERE order_code = ?", (code,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail=f"No order found with code '{code}'.")
+        if not row or not _contact_matches(row, contact):
+            # Uniform 404 prevents enumerating whether an order code exists
+            raise HTTPException(
+                status_code=404,
+                detail="Order not found or email/phone does not match.",
+            )
         order = _serialize_order(conn, row)
-        # Mask personal email & phone for public lookup
-        em = order["email"]
-        if "@" in em:
-            local, domain = em.split("@", 1)
-            order["email"] = (local[:2] + "***@" + domain) if len(local) > 2 else ("***@" + domain)
-        order["phone"] = "***" + order["phone"][-4:] if len(order["phone"]) >= 4 else "***"
-        return {"order": order}
+        return {"order": _mask_public_order(order)}
+
+
+@router.post("/lookup")
+def lookup_order_post(payload: OrderLookupRequest, request: Request):
+    return _do_verified_lookup(payload.order_code, payload.contact, request)
+
+
+@router.get("/lookup/{order_code}")
+def lookup_order_get(
+    order_code: str,
+    request: Request,
+    contact: str = Query(default="", min_length=0, max_length=120),
+):
+    return _do_verified_lookup(order_code, contact, request)

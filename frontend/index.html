@@ -6,12 +6,11 @@
 <title>The 2H | Garden workwear</title>
 <meta name="description" content="The 2H — Garden workwear you take down from the rail, turn over and drop into the tote.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23b3121d'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23fff' font-family='Arial,sans-serif' font-weight='800' font-size='15' letter-spacing='-0.5'%3E2H%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://images.higgs.ai" crossorigin>
 <script>
   try {
-    const t = localStorage.getItem('loamy_theme');
+    const t = localStorage.getItem('the2h_theme') || localStorage.getItem('loamy_theme');
     if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
-    const l = localStorage.getItem('loamy_lang');
+    const l = localStorage.getItem('the2h_lang') || localStorage.getItem('loamy_lang');
     if (l === 'vi' || l === 'en') document.documentElement.lang = l;
   } catch {}
 </script>
@@ -67,7 +66,7 @@
     </div>
   </div>
   <h1 class="home" id="shedTitle">The Shed</h1>
-  <p class="season cap home" id="seasonText">Planting out, 2027<span><br>Nine Orchard Row, Thornby</span></p>
+  <p class="season cap home" id="seasonText">Planting out, 2027<span><br>2H Orchard Row · Studio</span></p>
   <p class="note cap home" id="shedNote">Pick a piece to lift it clear.<br>Turn it to see the seams.<br>Pull the rail to see what else.</p>
   <div id="hint" class="cap home"><span>&larr;</span><span id="dragHintText">Drag to see the full rail</span><span>&rarr;</span></div>
   <button id="back" class="cap">Hang it back</button>
@@ -134,7 +133,7 @@
 <aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
   <header class="drawer-head">
     <div>
-      <p class="cap drawer-kicker" id="drawerKicker">The 2H · THORNBY</p>
+      <p class="cap drawer-kicker" id="drawerKicker">The 2H · STUDIO</p>
       <h2 id="drawerTitle">Your Tote</h2>
     </div>
     <button id="drawerClose" class="cap drawer-close" type="button" aria-label="Close panel">Close &times;</button>

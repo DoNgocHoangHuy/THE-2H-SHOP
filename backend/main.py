@@ -1,4 +1,4 @@
-"""Main FastAPI application for LOAMY Garden Workwear full-stack store."""
+"""Main FastAPI application for The 2H Garden Workwear full-stack store."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.database import init_db
+from backend.database import cleanup_stale_sessions, init_db
 from backend.routers import admin, auth, cart, catalog, engagement, orders
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -19,12 +19,13 @@ FRONTEND_DIR = ROOT_DIR / "frontend"
 async def lifespan(_app: FastAPI):
     (FRONTEND_DIR / "assets" / "uploads").mkdir(parents=True, exist_ok=True)
     init_db()
+    cleanup_stale_sessions()
     yield
 
 
 app = FastAPI(
     title="The 2H Garden Workwear API",
-    version="1.1.0",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -39,6 +40,7 @@ async def security_and_cache_headers(request: Request, call_next):
         response.headers.setdefault("Cache-Control", "public, max-age=86400")
     return response
 
+
 app.include_router(catalog.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
@@ -49,7 +51,7 @@ app.include_router(engagement.router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "loamy-fullstack"}
+    return {"status": "ok", "service": "the2h-shop"}
 
 
 # Static assets

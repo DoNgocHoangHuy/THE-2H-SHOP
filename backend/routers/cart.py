@@ -42,11 +42,13 @@ def compute_cart(conn, cart_token: str) -> dict:
     price_map: dict[int, int] = {}
 
     for r in rows:
+        is_active = bool(r["active"])
         line_total = r["price_eur"] * r["quantity"]
         subtotal += line_total
         item_count += r["quantity"]
-        product_qty[r["product_id"]] = product_qty.get(r["product_id"], 0) + r["quantity"]
-        price_map[r["product_id"]] = r["price_eur"]
+        if is_active:
+            product_qty[r["product_id"]] = product_qty.get(r["product_id"], 0) + r["quantity"]
+            price_map[r["product_id"]] = r["price_eur"]
         items.append(
             {
                 "id": r["id"],
@@ -58,16 +60,18 @@ def compute_cart(conn, cart_token: str) -> dict:
                 "quantity": r["quantity"],
                 "line_total_eur": line_total,
                 "available_stock": r["available_stock"] if r["available_stock"] is not None else 0,
+                "active": is_active,
                 "front_box": json.loads(r["front_box_json"]),
             }
         )
 
-    # Compute automatic Look kit bundle discount (exact LOAMY formula: round(sum * 0.93 / 5) * 5)
+    # Compute automatic Look kit bundle discount (round(sum * 0.93 / 5) * 5)
+    # Guard strictly against empty looks (gids == []) to prevent infinite loop!
     look_rows = conn.execute("SELECT id, who, garment_ids_json FROM looks ORDER BY id ASC").fetchall()
     look_defs = []
     for lk in look_rows:
         gids = json.loads(lk["garment_ids_json"])
-        if all(gid in price_map for gid in gids):
+        if gids and all(gid in price_map for gid in gids):
             kit_sum = sum(price_map[gid] for gid in gids)
             discounted = round(kit_sum * 0.93 / 5) * 5
             saving = max(0, kit_sum - discounted)
@@ -79,6 +83,8 @@ def compute_cart(conn, cart_token: str) -> dict:
     kit_discount = 0
     matched_kits = []
     for saving, look_id, who, gids in look_defs:
+        if not gids:
+            continue
         while all(rem.get(gid, 0) > 0 for gid in gids):
             for gid in gids:
                 rem[gid] -= 1

@@ -1,8 +1,8 @@
-"""Pydantic request and response models for LOAMY API."""
+"""Pydantic request and response models for The 2H API."""
 from __future__ import annotations
 
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class AddCartItemRequest(BaseModel):
@@ -107,13 +107,24 @@ class AdminOrderStatusRequest(BaseModel):
     status: str = Field(..., pattern="^(pending|confirmed|packed|shipped|delivered|cancelled)$")
 
 
+class OrderLookupRequest(BaseModel):
+    order_code: str = Field(..., min_length=4, max_length=40)
+    contact: str = Field(..., min_length=3, max_length=120)
+
+
 class AdminPromoCreateRequest(BaseModel):
     code: str = Field(..., min_length=3, max_length=24)
     description: str = Field(..., min_length=2, max_length=160)
     discount_type: str = Field(..., pattern="^(percent|fixed)$")
-    discount_value: int = Field(..., ge=1, le=500)
+    discount_value: int = Field(..., ge=1, le=10000)
     min_subtotal: int = Field(default=0, ge=0, le=10000)
     active: bool = True
+
+    @model_validator(mode="after")
+    def validate_discount_bounds(self) -> "AdminPromoCreateRequest":
+        if self.discount_type == "percent" and self.discount_value > 100:
+            raise ValueError("Percentage discount cannot exceed 100%.")
+        return self
 
 
 class CreateReviewRequest(BaseModel):

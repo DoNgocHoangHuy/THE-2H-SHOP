@@ -4,9 +4,13 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+.env
 data/loamy.db
 data/loamy.db-wal
 data/loamy.db-shm
+data/the2h.db
+data/the2h.db-wal
+data/the2h.db-shm
 data/_ref_new/
 frontend/assets/uploads/*
 !frontend/assets/uploads/.gitkeep

@@ -1,4 +1,4 @@
-"""Customer reviews (Field Notes) and newsletter subscription endpoints."""
+"""Customer reviews (Field Notes) and newsletter subscription endpoints for The 2H."""
 from __future__ import annotations
 
 from typing import Optional
@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from backend.database import db_session, utc_now
 from backend.models import CreateReviewRequest, NewsletterRequest
-from backend.security import get_current_user
+from backend.security import enforce_rate_limit, get_current_user
 
 router = APIRouter(tags=["engagement"])
 
@@ -48,6 +48,7 @@ def list_reviews(product_id: Optional[int] = None):
 
 @router.post("/api/reviews")
 def create_review(payload: CreateReviewRequest, request: Request):
+    enforce_rate_limit(request, "reviews_post", limit=5, window_seconds=600)
     user = get_current_user(request)
     with db_session() as conn:
         prod = conn.execute(
@@ -58,14 +59,15 @@ def create_review(payload: CreateReviewRequest, request: Request):
 
         verified = 0
         if user:
+            # Verify strictly by user_id (never unverified guest email match)
             bought = conn.execute(
                 """
                 SELECT 1 FROM orders o
                 JOIN order_items oi ON oi.order_id = o.id
-                WHERE (o.user_id = ? OR o.email = ?) AND oi.product_id = ? AND o.status != 'cancelled'
+                WHERE o.user_id = ? AND oi.product_id = ? AND o.status != 'cancelled'
                 LIMIT 1
                 """,
-                (user["id"], user["email"], payload.product_id),
+                (user["id"], payload.product_id),
             ).fetchone()
             verified = 1 if bought else 0
 
@@ -77,7 +79,7 @@ def create_review(payload: CreateReviewRequest, request: Request):
             (
                 payload.product_id,
                 payload.author_name.strip(),
-                payload.author_location.strip() or "Thornby",
+                payload.author_location.strip() or "The 2H Studio",
                 payload.rating,
                 payload.title.strip(),
                 payload.body.strip(),
@@ -98,7 +100,8 @@ def create_review(payload: CreateReviewRequest, request: Request):
 
 
 @router.post("/api/newsletter")
-def subscribe_newsletter(payload: NewsletterRequest):
+def subscribe_newsletter(payload: NewsletterRequest, request: Request):
+    enforce_rate_limit(request, "newsletter_post", limit=5, window_seconds=600)
     email = payload.email.strip().lower()
     if "@" not in email or "." not in email.split("@")[-1]:
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")

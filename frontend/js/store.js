@@ -1,6 +1,6 @@
 /**
- * LOAMY Storefront Engine (The Shed + The Looks + Editorial Sections)
- * Preserves 100% of LOAMY's pendulum physics, Web Worker sprite cutting,
+ * The 2H Storefront Engine (The Shed + The Looks + Editorial Sections)
+ * Preserves 100% of the interactive pendulum physics, Web Worker sprite cutting,
  * flip transitions, and rising canvas tote animations — enhanced with:
  * - Youthful front & back editorial lookbook models
  * - Light / Dark (Trắng / Đen) theme switching
@@ -17,6 +17,14 @@ const $ = (s) => document.querySelector(s);
 const D = document;
 const B = D.body;
 const RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+const escWithBr = (s) => esc(s).replace(/&lt;br\s*\/?&gt;/gi, '<br>');
 
 let toastTimer = 0;
 function showToast(msg, isErr = false) {
@@ -902,7 +910,7 @@ async function boot() {
     const g = localizeProduct(raw);
     $('#pCat').textContent = g.cat;
     $('#pName').textContent = g.n;
-    $('#pMat').innerHTML = g.m;
+    $('#pMat').innerHTML = escWithBr(g.m);
     $('#pPrice').textContent = '€' + raw.p;
     const rBtn = $('#pRating');
     if (rBtn) {
@@ -914,7 +922,7 @@ async function boot() {
         rBtn.hidden = true;
       }
     }
-    $('#pCopy').innerHTML = g.t;
+    $('#pCopy').innerHTML = escWithBr(g.t);
     $('#pComp').textContent = g.k;
     sizes($('#pSizes'), i, () => updateStockLabel(i));
     updateStockLabel(i);
@@ -1266,7 +1274,7 @@ async function boot() {
         const gLoc = localizeProduct(gRaw);
         const c = D.createElement('div');
         c.className = 'col';
-        c.innerHTML = `<h3 title="${t('inspectOnRail')}">${gLoc.n}</h3><p class="copy">${gLoc.s}</p><p class="price">€${gRaw.p}</p><div class="sizes"></div><button class="btn" type="button">${t('addBtn')}</button>`;
+        c.innerHTML = `<h3 title="${esc(t('inspectOnRail'))}">${esc(gLoc.n)}</h3><p class="copy">${esc(gLoc.s)}</p><p class="price">€${Number(gRaw.p)}</p><div class="sizes"></div><button class="btn" type="button">${esc(t('addBtn'))}</button>`;
         sizes(c.children[3], gIdx);
         const h = c.firstChild, e = rackS[k];
         h.onclick = () => inspectOnRail(gIdx);

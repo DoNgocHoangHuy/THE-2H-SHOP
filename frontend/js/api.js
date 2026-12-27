@@ -1,4 +1,4 @@
-/** Clean REST client for the LOAMY full-stack backend. */
+/** Clean REST client for The 2H full-stack backend. */
 
 async function request(path, options = {}) {
   const res = await fetch(path, {
@@ -64,7 +64,11 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getMyOrders: () => request('/api/orders'),
-  lookupOrder: (code) => request(`/api/orders/lookup/${encodeURIComponent(code)}`),
+  lookupOrder: (order_code, contact) =>
+    request('/api/orders/lookup', {
+      method: 'POST',
+      body: JSON.stringify({ order_code, contact }),
+    }),
 
   // Auth
   me: () => request('/api/auth/me'),

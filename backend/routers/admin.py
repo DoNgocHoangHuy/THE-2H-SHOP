@@ -332,12 +332,15 @@ def admin_delete_product(product_id: int):
         _cleanup_old_upload(row["custom_front_image"])
         _cleanup_old_upload(row["custom_back_image"])
 
-        # Remove product reference from any look so no broken look references remain
+        # Remove product reference from any look; delete the look if it becomes empty
         for lk in conn.execute("SELECT id, garment_ids_json FROM looks").fetchall():
             gids = json.loads(lk["garment_ids_json"])
             if product_id in gids:
                 remaining = [g for g in gids if g != product_id]
-                conn.execute("UPDATE looks SET garment_ids_json = ? WHERE id = ?", (json.dumps(remaining), lk["id"]))
+                if remaining:
+                    conn.execute("UPDATE looks SET garment_ids_json = ? WHERE id = ?", (json.dumps(remaining), lk["id"]))
+                else:
+                    conn.execute("DELETE FROM looks WHERE id = ?", (lk["id"],))
 
         conn.execute("DELETE FROM products WHERE id = ?", (product_id,))
         return {"deleted": True, "product_id": product_id}
@@ -520,17 +523,34 @@ def admin_list_orders():
         return {"orders": [_serialize_order(conn, r) for r in rows]}
 
 
+ALLOWED_STATUS_TRANSITIONS = {
+    "pending": {"confirmed", "cancelled"},
+    "confirmed": {"packed", "cancelled"},
+    "packed": {"shipped", "cancelled"},
+    "shipped": {"delivered"},
+    "delivered": set(),
+    "cancelled": {"pending"},
+}
+
+
 @router.patch("/orders/{order_id}/status")
 def admin_update_order_status(order_id: int, payload: AdminOrderStatusRequest):
-    with db_session() as conn:
+    with db_session(immediate=True) as conn:
         row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Order not found.")
 
         old_status = row["status"]
         new_status = payload.status
+        if new_status != old_status:
+            allowed = ALLOWED_STATUS_TRANSITIONS.get(old_status, set())
+            if new_status not in allowed:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid status transition: '{old_status}' -> '{new_status}'.",
+                )
 
-        # Restore stock when cancelling; deduct when re-opening a cancelled order
+        # Restore stock when cancelling; atomically re-deduct when re-opening a cancelled order
         if old_status != "cancelled" and new_status == "cancelled":
             items = conn.execute("SELECT product_id, size_label, quantity FROM order_items WHERE order_id = ?", (order_id,)).fetchall()
             for it in items:
@@ -545,19 +565,12 @@ def admin_update_order_status(order_id: int, payload: AdminOrderStatusRequest):
             for it in items:
                 if it["product_id"] is None:
                     continue
-                var = conn.execute(
-                    "SELECT stock FROM product_variants WHERE product_id = ? AND size_label = ?",
-                    (it["product_id"], it["size_label"]),
-                ).fetchone()
-                if not var or var["stock"] < it["quantity"]:
-                    raise HTTPException(status_code=409, detail="Insufficient stock to re-open this order.")
-            for it in items:
-                if it["product_id"] is None:
-                    continue
-                conn.execute(
-                    "UPDATE product_variants SET stock = stock - ? WHERE product_id = ? AND size_label = ?",
-                    (it["quantity"], it["product_id"], it["size_label"]),
+                upd = conn.execute(
+                    "UPDATE product_variants SET stock = stock - ? WHERE product_id = ? AND size_label = ? AND stock >= ?",
+                    (it["quantity"], it["product_id"], it["size_label"], it["quantity"]),
                 )
+                if upd.rowcount != 1:
+                    raise HTTPException(status_code=409, detail="Insufficient stock to re-open this order.")
 
         conn.execute("UPDATE orders SET status = ? WHERE id = ?", (new_status, order_id))
         updated = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
@@ -654,12 +667,20 @@ def admin_list_customers():
                    COALESCE(SUM(CASE WHEN o.status != 'cancelled' THEN o.total_eur ELSE 0 END), 0) AS total_spent_eur,
                    MAX(o.created_at) AS last_order_at
             FROM users u
-            LEFT JOIN orders o ON o.user_id = u.id OR o.email = u.email
+            LEFT JOIN orders o ON o.user_id = u.id
             GROUP BY u.id
             ORDER BY u.role ASC, u.id DESC
             """
         ).fetchall()
     return {"customers": [dict(r) for r in rows]}
+
+
+def _csv_safe(val) -> str:
+    """Neutralize Excel/Sheets CSV formula injection (=, +, -, @, tab, CR)."""
+    s = "" if val is None else str(val)
+    if s and (s[0] in ("=", "+", "-", "@", "\t", "\r") or s.lstrip()[:1] in ("=", "+", "-", "@")):
+        return "'" + s
+    return s
 
 
 @router.get("/orders/export.csv")
@@ -685,11 +706,13 @@ def admin_export_orders_csv():
         )
         writer.writerow(
             [
-                o["order_code"], o["created_at"], o["status"], o["full_name"],
-                o["email"], o["phone"], o["address"], o["city"], o["postal_code"],
-                o["country"], o["payment_method"], o["subtotal_eur"], o["kit_discount_eur"],
-                o["promo_code"] or "", o["promo_discount_eur"], o["shipping_eur"],
-                o["total_eur"], items_str,
+                _csv_safe(o["order_code"]), _csv_safe(o["created_at"]), _csv_safe(o["status"]),
+                _csv_safe(o["full_name"]), _csv_safe(o["email"]), _csv_safe(o["phone"]),
+                _csv_safe(o["address"]), _csv_safe(o["city"]), _csv_safe(o["postal_code"]),
+                _csv_safe(o["country"]), _csv_safe(o["payment_method"]),
+                o["subtotal_eur"], o["kit_discount_eur"],
+                _csv_safe(o["promo_code"] or ""), o["promo_discount_eur"], o["shipping_eur"],
+                o["total_eur"], _csv_safe(items_str),
             ]
         )
 

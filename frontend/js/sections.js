@@ -310,7 +310,7 @@ export function createEditorialSections({
           </div>
 
           <div class="guide-box">
-            <p class="cap ed-kicker">The 2H · THORNBY</p>
+            <p class="cap ed-kicker">The 2H · STUDIO</p>
             <h3>${esc(t('careTitle'))}</h3>
             <ul class="care-list">
               ${care.map((item) => `<li>${esc(item)}</li>`).join('')}
@@ -378,7 +378,7 @@ export function createEditorialSections({
                 </select>
               </div>
               <div class="field"><label>${esc(t('reviewName'))}</label><input name="author_name" required placeholder="Lan Pham"></div>
-              <div class="field"><label>${esc(t('reviewLoc'))}</label><input name="author_location" placeholder="Da Lat / Thornby"></div>
+              <div class="field"><label>${esc(t('reviewLoc'))}</label><input name="author_location" placeholder="Da Lat / Hanoi"></div>
               <div class="field">
                 <label>${esc(t('reviewRating'))}</label>
                 <select name="rating">
@@ -516,7 +516,7 @@ export function createEditorialSections({
 
         <div class="footer-bottom cap">
           <span>${esc(t('footerRight'))}</span>
-          <span>PLANTING OUT, 2027 · THORNBY</span>
+          <span>PLANTING OUT, 2027 · THE 2H STUDIO</span>
         </div>
       </div>
     `;

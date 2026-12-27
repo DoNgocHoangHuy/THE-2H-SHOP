@@ -321,12 +321,12 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
         </div>
         <div class="field">
           <label for="coAddr">${esc(t('dAddress'))}</label>
-          <input id="coAddr" name="address" required value="${esc(u.address || '')}" placeholder="Nine Orchard Row">
+          <input id="coAddr" name="address" required value="${esc(u.address || '')}" placeholder="2H Orchard Row">
         </div>
         <div class="grid-2">
           <div class="field">
             <label for="coCity">${esc(t('dCity'))}</label>
-            <input id="coCity" name="city" required value="${esc(u.city || '')}" placeholder="Thornby">
+            <input id="coCity" name="city" required value="${esc(u.city || '')}" placeholder="London">
           </div>
           <div class="field">
             <label for="coPost">${esc(t('dPost'))}</label>
@@ -460,11 +460,17 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     const o = state.trackedOrder;
 
     bodyEl.innerHTML = `
-      <form id="trackForm" class="promo-form">
+      <form id="trackForm" style="display:flex;flex-direction:column;gap:10px">
         <div class="field">
+          <label for="trackInput">${esc(t('dDispatchRef'))}</label>
           <input id="trackInput" required placeholder="${esc(t('dTrackPh'))}" value="${esc(o ? o.order_code : '')}">
         </div>
-        <button type="submit" class="btn d-btn-sm">${esc(t('dFind'))}</button>
+        <div class="promo-form">
+          <div class="field">
+            <input id="trackContact" required placeholder="${esc(t('dTrackContactPh'))}" value="${esc(state.user ? state.user.email : '')}">
+          </div>
+          <button type="submit" class="btn d-btn-sm">${esc(t('dFind'))}</button>
+        </div>
       </form>
       <p class="promo-hint">${t('dTrackHint')}</p>
       <div id="trackErr"></div>
@@ -474,7 +480,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
         <div class="receipt">
           <div class="order-card-head">
             <div class="receipt-code" style="font-size:26px">${esc(o.order_code)}</div>
-            <span class="badge ${o.status === 'cancelled' ? 'red' : ''}">${esc(o.status)}</span>
+            <span class="badge ${o.status === 'cancelled' ? 'red' : ''}">${esc((t('admStatusLabels') || {})[o.status] || o.status)}</span>
           </div>
           <p class="tote-meta cap">${esc(o.created_at.replace('T', ' '))} · ${esc(o.city)}, ${esc(o.country)}</p>
           ${renderStatusTimeline(o.status)}
@@ -502,10 +508,11 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     bodyEl.querySelector('#trackForm').onsubmit = async (e) => {
       e.preventDefault();
       const code = bodyEl.querySelector('#trackInput').value.trim();
+      const contact = bodyEl.querySelector('#trackContact').value.trim();
       const errEl = bodyEl.querySelector('#trackErr');
       errEl.innerHTML = '';
       try {
-        const res = await api.lookupOrder(code);
+        const res = await api.lookupOrder(code, contact);
         state.trackedOrder = res.order;
         renderTrack();
       } catch (err) {
@@ -530,15 +537,10 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
           authMode === 'login'
             ? `
           <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
-            <div class="field"><label for="liEmail">${esc(t('dEmail'))}</label><input id="liEmail" name="email" type="email" required placeholder="gardener@loamy.garden"></div>
-            <div class="field"><label for="liPass">${esc(t('dPassword'))}</label><input id="liPass" name="password" type="password" required placeholder="••••••••"></div>
+            <div class="field"><label for="liEmail">${esc(t('dEmail'))}</label><input id="liEmail" name="email" type="email" required placeholder="you@example.com" autocomplete="email"></div>
+            <div class="field"><label for="liPass">${esc(t('dPassword'))}</label><input id="liPass" name="password" type="password" required placeholder="••••••••" autocomplete="current-password"></div>
             <button type="submit" class="btn d-btn">${esc(t('dSignIn'))}</button>
           </form>
-          <div class="demo-box">
-            <p class="cap" style="margin-bottom:4px">${esc(t('dDemoAccounts'))}</p>
-            <p>Customer: <code>gardener@loamy.garden</code> / <code>plant2027</code></p>
-            <p>Admin: <code>admin@loamy.garden</code> / <code>loamy2027</code></p>
-          </div>
         `
             : `
           <form id="regForm" style="display:flex;flex-direction:column;gap:12px">
@@ -547,7 +549,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
             <div class="field"><label for="rgPass">${esc(t('dPassMin'))}</label><input id="rgPass" name="password" type="password" minlength="6" required></div>
             <div class="grid-2">
               <div class="field"><label for="rgPhone">${esc(t('dPhone'))}</label><input id="rgPhone" name="phone" placeholder="+44..."></div>
-              <div class="field"><label for="rgCity">${esc(t('dCity'))}</label><input id="rgCity" name="city" placeholder="Thornby"></div>
+              <div class="field"><label for="rgCity">${esc(t('dCity'))}</label><input id="rgCity" name="city" placeholder="City"></div>
             </div>
             <button type="submit" class="btn d-btn">${esc(t('dCreateAcc'))}</button>
           </form>
@@ -706,10 +708,16 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
 
     bodyEl.querySelectorAll('[data-track]').forEach((btn) => {
       btn.onclick = async () => {
-        const res = await api.lookupOrder(btn.dataset.track);
-        state.trackedOrder = res.order;
-        activeView = 'track';
-        render();
+        try {
+          const ord = state.myOrders.find((x) => x.order_code === btn.dataset.track);
+          const contact = (ord && ord.email) || (state.user && state.user.email) || '';
+          const res = await api.lookupOrder(btn.dataset.track, contact);
+          state.trackedOrder = res.order;
+          activeView = 'track';
+          render();
+        } catch (err) {
+          toast?.(err.message, true);
+        }
       };
     });
   }

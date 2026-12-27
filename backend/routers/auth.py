@@ -1,4 +1,4 @@
-"""Customer authentication and profile endpoints."""
+"""Customer authentication and profile endpoints for The 2H."""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -8,6 +8,7 @@ from backend.models import LoginRequest, RegisterRequest, UpdateProfileRequest
 from backend.security import (
     clear_user_session,
     create_user_session,
+    enforce_rate_limit,
     get_current_user,
     hash_password,
     require_user,
@@ -24,7 +25,8 @@ def me(request: Request):
 
 
 @router.post("/register")
-def register(payload: RegisterRequest, response: Response):
+def register(payload: RegisterRequest, request: Request, response: Response):
+    enforce_rate_limit(request, "auth_register", limit=5, window_seconds=900)
     email = payload.email.strip().lower()
     if "@" not in email or "." not in email.split("@")[-1]:
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
@@ -36,8 +38,8 @@ def register(payload: RegisterRequest, response: Response):
 
         cur = conn.execute(
             """
-            INSERT INTO users (email, password_hash, full_name, phone, address, city, postal_code, country, role, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'customer', ?)
+            INSERT INTO users (email, password_hash, full_name, phone, address, city, postal_code, country, role, email_verified, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'customer', 0, ?)
             """,
             (
                 email,
@@ -53,16 +55,17 @@ def register(payload: RegisterRequest, response: Response):
         )
         user_id = cur.lastrowid
         row = conn.execute(
-            "SELECT id, email, full_name, phone, address, city, postal_code, country, role, created_at FROM users WHERE id = ?",
+            "SELECT id, email, full_name, phone, address, city, postal_code, country, role, email_verified, created_at FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
 
-    create_user_session(user_id, response)
+    create_user_session(user_id, request, response)
     return {"user": dict(row)}
 
 
 @router.post("/login")
-def login(payload: LoginRequest, response: Response):
+def login(payload: LoginRequest, request: Request, response: Response):
+    enforce_rate_limit(request, "auth_login", limit=10, window_seconds=300)
     email = payload.email.strip().lower()
     with db_session() as conn:
         row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
@@ -79,10 +82,11 @@ def login(payload: LoginRequest, response: Response):
             "postal_code": row["postal_code"],
             "country": row["country"],
             "role": row["role"],
+            "email_verified": row["email_verified"],
             "created_at": row["created_at"],
         }
 
-    create_user_session(user["id"], response)
+    create_user_session(user["id"], request, response)
     return {"user": user}
 
 
@@ -113,7 +117,7 @@ def update_profile(payload: UpdateProfileRequest, request: Request):
             ),
         )
         row = conn.execute(
-            "SELECT id, email, full_name, phone, address, city, postal_code, country, role, created_at FROM users WHERE id = ?",
+            "SELECT id, email, full_name, phone, address, city, postal_code, country, role, email_verified, created_at FROM users WHERE id = ?",
             (user["id"],),
         ).fetchone()
     return {"user": dict(row)}

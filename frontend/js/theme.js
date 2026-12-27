@@ -1,8 +1,8 @@
 /** Light / Dark (Trắng / Đen) theme manager persisted in localStorage. */
-const THEME_KEY = 'loamy_theme';
+const THEME_KEY = 'the2h_theme';
 
 export function getTheme() {
-  const saved = localStorage.getItem(THEME_KEY);
+  const saved = localStorage.getItem(THEME_KEY) || localStorage.getItem('loamy_theme');
   if (saved === 'dark' || saved === 'light') return saved;
   return 'light';
 }

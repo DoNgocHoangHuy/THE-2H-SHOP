@@ -1,4 +1,4 @@
-/** LOAMY Admin Ledger SPA (Dark/Light + full EN/VI + Orders Search/Filter/CSV + Stock + Promos + Customers + Reviews & Mailing) */
+/** The 2H Admin Ledger SPA (Dark/Light + full EN/VI + Orders Search/Filter/CSV + Stock + Promos + Customers + Reviews & Mailing) */
 import { api } from './api.js';
 import { CATEGORY_VI, getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
@@ -97,18 +97,14 @@ async function loadAll() {
 function renderLogin(errMsg = '') {
   app.innerHTML = `
     <div class="login-box">
-      <p class="cap">The 2H · Nine Orchard Row</p>
+      <p class="cap">The 2H · Studio Ledger</p>
       <h1 class="headline" style="font-size:44px">${esc(t('admSignIn'))}</h1>
       ${errMsg ? `<div class="alert">${esc(errMsg)}</div>` : ''}
       <form id="adminLoginForm" style="display:flex;flex-direction:column;gap:14px">
-        <div class="field"><label for="aEmail">${esc(t('dEmail'))}</label><input id="aEmail" name="email" type="email" required value="admin@loamy.garden"></div>
-        <div class="field"><label for="aPass">${esc(t('dPassword'))}</label><input id="aPass" name="password" type="password" required placeholder="••••••••"></div>
+        <div class="field"><label for="aEmail">${esc(t('dEmail'))}</label><input id="aEmail" name="email" type="email" required placeholder="admin@the2h.shop" autocomplete="email"></div>
+        <div class="field"><label for="aPass">${esc(t('dPassword'))}</label><input id="aPass" name="password" type="password" required placeholder="••••••••" autocomplete="current-password"></div>
         <button type="submit" class="btn">${esc(t('admEnter'))}</button>
       </form>
-      <div class="demo-note">
-        ${esc(t('dDemoAccounts'))}:<br>
-        <b>admin@loamy.garden</b> / <b>loamy2027</b>
-      </div>
     </div>
   `;
   app.querySelector('#adminLoginForm').onsubmit = async (e) => {
@@ -126,6 +122,15 @@ function renderLogin(errMsg = '') {
     }
   };
 }
+
+const ALLOWED_STATUS_TRANSITIONS = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['packed', 'cancelled'],
+  packed: ['shipped', 'cancelled'],
+  shipped: ['delivered'],
+  delivered: [],
+  cancelled: ['pending'],
+};
 
 function renderOrdersTab() {
   const STATUSES = ['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
@@ -198,8 +203,10 @@ function renderOrdersTab() {
                 <div style="font-weight:700;margin-top:4px;font-size:16px">€${o.total_eur}</div>
               </td>
               <td>
-                <select class="inline-select order-status-sel" data-id="${o.id}">
-                  ${STATUSES.map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${esc(sLabels[st] || st)}</option>`).join('')}
+                <select class="inline-select order-status-sel" data-id="${o.id}" ${(ALLOWED_STATUS_TRANSITIONS[o.status] || []).length === 0 ? 'disabled' : ''}>
+                  ${[o.status, ...(ALLOWED_STATUS_TRANSITIONS[o.status] || [])]
+                    .map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${esc(sLabels[st] || st)}</option>`)
+                    .join('')}
                 </select>
               </td>
             </tr>
@@ -534,12 +541,12 @@ function renderPromosTab() {
       <div class="field"><label>${esc(t('admColDesc'))}</label><input name="description" required placeholder="${esc(t('admPromoDescPh'))}"></div>
       <div class="field">
         <label>${esc(t('admColDiscount'))}</label>
-        <select name="discount_type">
+        <select name="discount_type" id="promoTypeSel">
           <option value="percent">${esc(t('admTypePercent'))}</option>
           <option value="fixed">${esc(t('admTypeFixed'))}</option>
         </select>
       </div>
-      <div class="field"><label>${esc(t('admValue'))}</label><input name="discount_value" type="number" min="1" required value="10"></div>
+      <div class="field"><label>${esc(t('admValue'))}</label><input id="promoValueInput" name="discount_value" type="number" min="1" max="100" required value="10"></div>
       <div class="field"><label>${esc(t('admColMin'))}</label><input name="min_subtotal" type="number" min="0" value="0"></div>
       <button type="submit" class="btn">${esc(t('admAddPromo'))}</button>
     </form>
@@ -1009,6 +1016,16 @@ function renderDashboard() {
 
   const createPromoForm = app.querySelector('#createPromoForm');
   if (createPromoForm) {
+    const typeSel = createPromoForm.querySelector('#promoTypeSel');
+    const valInput = createPromoForm.querySelector('#promoValueInput');
+    if (typeSel && valInput) {
+      const syncMax = () => {
+        if (typeSel.value === 'percent') valInput.max = '100';
+        else valInput.removeAttribute('max');
+      };
+      syncMax();
+      typeSel.onchange = syncMax;
+    }
     createPromoForm.onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);

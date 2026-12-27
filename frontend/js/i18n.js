@@ -1,5 +1,5 @@
-/** Complete English / Vietnamese (EN / VI) localization for LOAMY Storefront & Admin. */
-const LANG_KEY = 'loamy_lang';
+/** Complete English / Vietnamese (EN / VI) localization for The 2H Storefront & Admin. */
+const LANG_KEY = 'the2h_lang';
 
 export const PRODUCT_VI = {
   0: {
@@ -291,7 +291,7 @@ const DICT = {
     // Section 1: The Shed
     shedTitle: 'The Shed',
     seasonTop: 'Planting out, 2027',
-    seasonSub: 'Nine Orchard Row, Thornby',
+    seasonSub: '2H Orchard Row · Studio',
     shedNote: 'Pick a piece to lift it clear.<br>Turn it to see the seams.<br>Pull the rail to see what else.',
     dragHint: 'Drag to see the full rail',
     hangBack: 'Hang it back',
@@ -328,7 +328,7 @@ const DICT = {
       9: 'Orchard Misting',
       10: 'Lavender Cuttings',
       11: 'Winter Trug',
-      12: 'Thornby Raincoat',
+      12: 'Orchard Raincoat',
       13: 'Eucalyptus Prune',
       14: 'Rosemary Terracotta',
       15: 'Rainwater Can',
@@ -352,7 +352,7 @@ const DICT = {
     railNext: 'Slide rail right',
     lookPrev: 'Prev Look',
     lookNext: 'Next Look',
-    catSubtitle: 'Every piece cut in small runs for Thornby allotments, greenhouses, and wet-morning borders. Filter by garment, pick a size, or lift it back onto the rail.',
+    catSubtitle: 'Every piece cut in small runs for allotments, greenhouses, and wet-morning borders. Filter by garment, pick a size, or lift it back onto the rail.',
     searchPlaceholder: 'Search garments, fabrics, pockets...',
     sortFeatured: 'Featured order',
     sortPriceAsc: 'Price: Low to High',
@@ -366,14 +366,14 @@ const DICT = {
     resetFilters: 'Reset filters',
 
     // Section 4: Craft, Fabrics & Size Guide
-    craftKicker: 'BUILT TO BE MENDED · NINE ORCHARD ROW',
+    craftKicker: 'BUILT TO BE MENDED · THE 2H STUDIO',
     craftTitle: 'Craft & Materials',
     craftIntro: 'We make thirty-two garments across eight working categories and we keep making them better. Heavyweight natural fibres dyed in earth pigments, cut wide enough to bend, kneel, reach and layer through four damp seasons.',
     pillars: [
       { code: '01 · CANVAS', name: '14oz Olive Cotton Canvas', body: 'Tightly woven dry-hand duck canvas that resists brambles and softens to your shoulders after the first season.' },
       { code: '02 · WAXED', name: 'Scottish Drizzle Wax', body: 'Dry-waxed navy cotton with a storm-welt seam and corduroy throat latch — re-proofable for decades of rain.' },
       { code: '03 · WOOL', name: 'Undyed Lambswool', body: 'Spun from natural fleece with zero bleach or synthetic dye, retaining subtle lanolin warmth for March frosts.' },
-      { code: '04 · REPAIR', name: 'Free Shed Mending', body: 'Torn knee on flint or lost a horn button? Post your garment back to Thornby and our bench repairs it free.' },
+      { code: '04 · REPAIR', name: 'Free Shed Mending', body: 'Torn knee on flint or lost a horn button? Post your garment back to The 2H Studio and our bench repairs it free.' },
     ],
     sizeGuideKicker: 'MEASUREMENTS IN CM',
     sizeGuideTitle: 'Size & Fit Guide',
@@ -408,13 +408,13 @@ const DICT = {
     // Section 6: Newsletter & Footer
     newsKicker: 'SEASONAL DISPATCHES · ZERO NOISE',
     newsTitle: 'The Planting Ledger',
-    newsDesc: 'Four dispatches a year when new small-batch canvas runs hang on the rail — plus mending clinic dates at Thornby.',
+    newsDesc: 'Four dispatches a year when new small-batch canvas runs hang on the rail — plus mending clinic dates at The 2H Studio.',
     newsPlaceholder: 'Enter your email address',
     newsBtn: 'Subscribe',
     newsThanks: 'Subscribed to The Planting Ledger.',
     newsAlready: 'You are already on The Planting Ledger.',
-    footerAddrTitle: 'The Thornby Shed',
-    footerAddr: 'Nine Orchard Row, Thornby<br>Northamptonshire, NN6 8SW<br>Thu–Sun · 09:30 to 17:30',
+    footerAddrTitle: 'The 2H Studio',
+    footerAddr: '2H Orchard Row · Workshop<br>Open Thu–Sun · 09:30 to 17:30<br>hello@the2h.shop',
     footerShopTitle: 'Shop',
     footerCareTitle: 'Customer Care',
     footerShipping: 'Free courier shipping over €250 (€12 standard). 30-day unworn returns.',
@@ -423,9 +423,9 @@ const DICT = {
     // Drawers
     dKickerTote: 'The 2H · SHOPPING TOTE',
     dTitleTote: 'Your Tote',
-    dKickerCheckout: 'The 2H · DISPATCH FROM THORNBY',
+    dKickerCheckout: 'The 2H · STUDIO DISPATCH',
     dTitleCheckout: 'Checkout',
-    dKickerReceipt: 'The 2H · ORDER CONFIRMED',
+    dKickerReceipt: 'The 2H · ORDER RECEIVED',
     dTitleReceipt: 'Thank You',
     dKickerTrack: 'The 2H · PARCEL LOOKUP',
     dTitleTrack: 'Track Order',
@@ -472,14 +472,15 @@ const DICT = {
     dPlaceOrder: (t) => `Place Order — €${t}`,
     dPlacing: 'PLACING ORDER...',
     dDispatchRef: 'Dispatch Reference',
-    dReceiptLead: (name) => `We have reserved your workwear at Nine Orchard Row and prepared your parcel for <b>${name}</b>.`,
+    dReceiptLead: (name) => `We have received your order at The 2H Studio and reserved your garments for <b>${name}</b> while confirming payment.`,
     dShippingTo: 'Shipping to',
     dPayment: 'Payment',
-    dTotalPaid: 'Total Paid',
+    dTotalPaid: 'Order Total',
     dContinue: 'Continue',
-    dTrackPh: 'Order code (e.g. LMY-2027-1001)',
+    dTrackPh: 'Order code (e.g. 2H-2027-A1B2C3D4)',
+    dTrackContactPh: 'Email or phone used on order',
     dFind: 'Find',
-    dTrackHint: 'Try seeded order code <b>LMY-2027-1001</b> or <b>LMY-2027-1002</b>, or any order you place.',
+    dTrackHint: 'Enter both your <b>2H-2027-XXXXXXXX</b> order code and the email or phone number used at checkout.',
     dSignIn: 'Sign In',
     dCreateAcc: 'Create Account',
     dPassword: 'Password',
@@ -617,7 +618,7 @@ const DICT = {
     // Section 1: The Shed
     shedTitle: 'Nhà Kho',
     seasonTop: 'Mùa Trồng Trọt, 2027',
-    seasonSub: 'Số 9 Orchard Row, Thornby',
+    seasonSub: 'Xưởng The 2H · 2H Orchard Row',
     shedNote: 'Chạm món đồ để nhấc xuống xem.<br>Xoay mặt sau để ngắm đường may.<br>Kéo thanh treo để xem thêm mẫu.',
     dragHint: 'Kéo ngang để xem toàn bộ thanh treo',
     hangBack: 'Treo lại lên giá',
@@ -692,14 +693,14 @@ const DICT = {
     resetFilters: 'Đặt lại bộ lọc',
 
     // Section 4: Craft, Fabrics & Size Guide
-    craftKicker: 'MAY ĐỂ DÙNG LÂU BỀN · NINE ORCHARD ROW',
+    craftKicker: 'MAY ĐỂ DÙNG LÂU BỀN · XƯỞNG THE 2H',
     craftTitle: 'Chất Liệu & Bảo Quản',
     craftIntro: 'Chúng tôi chế tác ba mươi hai thiết kế chia đều tám danh mục thiết yếu và liên tục hoàn thiện chúng. Sợi tự nhiên dày dặn nhuộm sắc đất, cắt đủ rộng để cúi, quỳ, với tay và mặc nhiều lớp qua bốn mùa ẩm ướt.',
     pillars: [
       { code: '01 · VẢI BỐ', name: 'Vải Bố Cotton 14oz Xanh Ô-Liu', body: 'Dệt chặt tay chống gai cào nhẹ và mềm ôm theo vai bạn ngay sau mùa vụ đầu tiên.' },
       { code: '02 · PHỦ SÁP', name: 'Cotton Phủ Sáp Chống Mưa Bụi', body: 'Vải navy phủ sáp khô có đường may chắn gió và cổ nhung tăm — có thể phủ sáp lại dùng hàng chục năm.' },
       { code: '03 · LEN CỪU', name: 'Len Lông Cừu Nguyên Bản', body: 'Kéo từ lông cừu tự nhiên không tẩy trắng hay nhuộm hóa học, giữ trọn độ ấm cho sáng sớm có sương.' },
-      { code: '04 · SỬA ĐỒ', name: 'Vá Miễn Phí Tại Xưởng', body: 'Rách gối vì đá sắc hay rơi cúc sừng? Gửi đồ về xưởng Thornby và thợ may của chúng tôi vá hoàn toàn miễn phí.' },
+      { code: '04 · SỬA ĐỒ', name: 'Vá Miễn Phí Tại Xưởng', body: 'Rách gối vì đá sắc hay rơi cúc sừng? Gửi đồ về xưởng The 2H và thợ may của chúng tôi vá hoàn toàn miễn phí.' },
     ],
     sizeGuideKicker: 'SỐ ĐO THEO CM',
     sizeGuideTitle: 'Hướng Dẫn Chọn Cỡ',
@@ -734,13 +735,13 @@ const DICT = {
     // Section 6: Newsletter & Footer
     newsKicker: 'BẢN TIN THEO MÙA · KHÔNG LÀM PHIỀN',
     newsTitle: 'Bản Tin Mùa Vụ',
-    newsDesc: 'Mỗi năm bốn lá thư khi lô vải bố mới vừa lên giá treo — kèm lịch workshop vá đồ miễn phí tại xưởng Thornby.',
+    newsDesc: 'Mỗi năm bốn lá thư khi lô vải bố mới vừa lên giá treo — kèm lịch workshop vá đồ miễn phí tại xưởng The 2H.',
     newsPlaceholder: 'Nhập địa chỉ email của bạn',
     newsBtn: 'Đăng Ký',
     newsThanks: 'Đã đăng ký nhận Bản Tin Mùa Vụ.',
     newsAlready: 'Email này đã có trong danh sách Bản Tin Mùa Vụ.',
-    footerAddrTitle: 'Xưởng Thornby',
-    footerAddr: 'Số 9 Orchard Row, Thornby<br>Northamptonshire, NN6 8SW<br>Thứ 5 – Chủ Nhật · 09:30 – 17:30',
+    footerAddrTitle: 'Xưởng The 2H',
+    footerAddr: '2H Orchard Row · Xưởng May<br>Thứ 5 – Chủ Nhật · 09:30 – 17:30<br>hello@the2h.shop',
     footerShopTitle: 'Cửa Hàng',
     footerCareTitle: 'Hỗ Trợ Khách Hàng',
     footerShipping: 'Miễn phí giao hàng cho đơn từ €250 (tiêu chuẩn €12). Đổi trả trong 30 ngày.',
@@ -749,9 +750,9 @@ const DICT = {
     // Drawers
     dKickerTote: 'The 2H · TÚI ĐỒ MUA SẮM',
     dTitleTote: 'Túi Đồ Của Bạn',
-    dKickerCheckout: 'The 2H · XUẤT KHO TỪ THORNBY',
+    dKickerCheckout: 'The 2H · XUẤT KHO XƯỞNG',
     dTitleCheckout: 'Thanh Toán',
-    dKickerReceipt: 'The 2H · XÁC NHẬN ĐƠN HÀNG',
+    dKickerReceipt: 'The 2H · ĐÃ TIẾP NHẬN ĐƠN',
     dTitleReceipt: 'Cảm Ơn Bạn',
     dKickerTrack: 'The 2H · TRA CỨU VẬN ĐƠN',
     dTitleTrack: 'Tra Đơn Hàng',
@@ -798,14 +799,15 @@ const DICT = {
     dPlaceOrder: (t) => `Đặt Hàng Ngay — €${t}`,
     dPlacing: 'ĐANG TẠO ĐƠN...',
     dDispatchRef: 'Mã Đơn Hàng',
-    dReceiptLead: (name) => `Chúng tôi đã giữ sẵn đồ tại kho Nine Orchard Row và chuẩn bị đóng gói gửi tới <b>${name}</b>.`,
+    dReceiptLead: (name) => `Chúng tôi đã tiếp nhận đơn hàng tại xưởng The 2H và giữ sẵn trang phục cho <b>${name}</b> trong lúc chờ xác nhận thanh toán.`,
     dShippingTo: 'Giao tới',
     dPayment: 'Thanh toán',
     dTotalPaid: 'Tổng đơn hàng',
     dContinue: 'Tiếp tục xem',
-    dTrackPh: 'Nhập mã đơn (vd: LMY-2027-1001)',
+    dTrackPh: 'Nhập mã đơn (vd: 2H-2027-A1B2C3D4)',
+    dTrackContactPh: 'Email hoặc số điện thoại đặt hàng',
     dFind: 'Tra Cứu',
-    dTrackHint: 'Thử mã đơn mẫu <b>LMY-2027-1001</b> hoặc <b>LMY-2027-1002</b>, hoặc mã đơn bạn vừa đặt.',
+    dTrackHint: 'Nhập cả mã đơn <b>2H-2027-XXXXXXXX</b> và email hoặc số điện thoại bạn đã dùng khi đặt hàng.',
     dSignIn: 'Đăng Nhập',
     dCreateAcc: 'Đăng Ký',
     dPassword: 'Mật khẩu',
@@ -927,7 +929,7 @@ const DICT = {
 };
 
 export function getLang() {
-  const saved = localStorage.getItem(LANG_KEY);
+  const saved = localStorage.getItem(LANG_KEY) || localStorage.getItem('loamy_lang');
   return saved === 'vi' || saved === 'en' ? saved : 'en';
 }
 
@@ -955,7 +957,7 @@ const SEED_EN_NAMES = {
   8: 'Canvas Trouser', 9: 'Field Jacket', 10: 'Ochre Cardigan', 11: 'Kneeler Trouser',
   12: 'Orchard Waxed Parka', 13: 'Linen Potting Smock', 14: 'Selvedge Utility Pant',
   15: 'Fisherman Rib Sweater', 16: 'Corduroy Overshirt', 17: 'Garden Work Short',
-  18: 'Thornby Trench Coat', 19: 'Harbour Wool Cardigan', 20: 'Olive Canvas Dungaree',
+  18: 'Orchard Trench Coat', 19: 'Harbour Wool Cardigan', 20: 'Olive Canvas Dungaree',
   21: 'Ochre Corduroy Dungaree', 22: 'Charcoal Twill Dungaree', 23: 'Indigo Denim Apron',
   24: 'Waxed Split Apron', 25: 'Rust Linen Apron', 26: 'Waxed Utility Vest',
   27: 'Fleece Garden Vest', 28: 'Canvas Tool Vest', 29: 'Olive Fatigue Short',

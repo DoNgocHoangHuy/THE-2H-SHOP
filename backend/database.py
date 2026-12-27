@@ -1,60 +1,71 @@
-"""SQLite database layer and seed data for LOAMY Garden Workwear."""
+"""SQLite database layer and seed data for The 2H Garden Workwear."""
 from __future__ import annotations
 
 import json
 import os
+import secrets
 import sqlite3
+import sys
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterator
 
 import bcrypt
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_DB_PATH = BASE_DIR / "data" / "loamy.db"
+DEFAULT_DB_PATH = BASE_DIR / "data" / "the2h.db"
 
 
 def get_db_path() -> Path:
-    override = os.environ.get("LOAMY_DB_PATH")
+    override = os.environ.get("THE2H_DB_PATH") or os.environ.get("LOAMY_DB_PATH")
     return Path(override) if override else DEFAULT_DB_PATH
 
+
 HALF_SHEETS = {
-    "ga": "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_130948_bc466fe1-ce2e-430e-bf6e-50381327a43b.png&w=1752&q=85",
-    "gb": "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_130951_8ce94d2a-18ee-46af-b287-38478a7e0a47.png&w=1752&q=85",
-    "gc": "/assets/garments/gc_half.png?v=1",
-    "gd": "/assets/garments/gd_half.png?v=1",
-    "ge": "/assets/garments/ge_half.png?v=1",
-    "gf": "/assets/garments/gf_half.png?v=1",
-    "ba": "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_131118_991d8284-5a8b-425d-b3de-e01161e9d6a3.png&w=1752&q=85",
-    "bb": "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_131121_da210fad-d671-484e-a3e2-4f6f6b40cdf6.png&w=1752&q=85",
-    "bc": "/assets/garments/bc_half.png?v=1",
-    "bd": "/assets/garments/bd_half.png?v=1",
-    "be": "/assets/garments/be_half.png?v=1",
+    "ga": "/assets/garments/ga_half.webp?v=2",
+    "gb": "/assets/garments/gb_half.webp?v=2",
+    "gc": "/assets/garments/gc_half.webp?v=2",
+    "gd": "/assets/garments/gd_half.webp?v=2",
+    "ge": "/assets/garments/ge_half.webp?v=2",
+    "gf": "/assets/garments/gf_half.webp?v=2",
+    "ba": "/assets/garments/ba_half.webp?v=2",
+    "bb": "/assets/garments/bb_half.webp?v=2",
+    "bc": "/assets/garments/bc_half.webp?v=2",
+    "bd": "/assets/garments/bd_half.webp?v=2",
+    "be": "/assets/garments/be_half.webp?v=2",
+    "fa": "/assets/models/fa_half.webp?v=2",
+    "fb": "/assets/models/fb_half.webp?v=2",
+    "fc": "/assets/models/fc_half.webp?v=2",
+    "fd": "/assets/models/fd_half.webp?v=2",
+    "fe": "/assets/models/fe_half.webp?v=2",
+    "ff": "/assets/models/ff_half.webp?v=2",
+    "ka": "/assets/models/ka_half.webp?v=2",
+    "kb": "/assets/models/kb_half.webp?v=2",
 }
 
 SHEETS = {
-    "ga": ["https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_130948_bc466fe1-ce2e-430e-bf6e-50381327a43b.png&w=3504&q=85", 3504, 2336],
-    "gb": ["https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_130951_8ce94d2a-18ee-46af-b287-38478a7e0a47.png&w=3504&q=85", 3504, 2336],
-    "gc": ["/assets/garments/gc.png?v=1", 3504, 2336],
-    "gd": ["/assets/garments/gd.png?v=1", 3504, 2336],
-    "ge": ["/assets/garments/ge.png?v=1", 3504, 2336],
-    "gf": ["/assets/garments/gf.png?v=1", 3504, 2336],
-    "ba": ["https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_131118_991d8284-5a8b-425d-b3de-e01161e9d6a3.png&w=3504&q=85", 3504, 2336],
-    "bb": ["https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_131121_da210fad-d671-484e-a3e2-4f6f6b40cdf6.png&w=3504&q=85", 3504, 2336],
-    "bc": ["/assets/garments/bc.png?v=1", 3504, 2336],
-    "bd": ["/assets/garments/bd.png?v=1", 3504, 2336],
-    "be": ["/assets/garments/be.png?v=1", 3504, 2336],
-    "fa": ["/assets/models/fa.png?v=3", 2048, 1360],
-    "fb": ["/assets/models/fb.png?v=3", 2048, 1360],
-    "fc": ["/assets/models/fc.png?v=1", 2048, 1360],
-    "fd": ["/assets/models/fd.png?v=1", 2048, 1360],
-    "fe": ["/assets/models/fe.png?v=1", 2048, 1360],
-    "ff": ["/assets/models/ff.png?v=1", 2048, 1360],
-    "ka": ["/assets/models/ka.png?v=3", 2048, 1360],
-    "kb": ["/assets/models/kb.png?v=3", 2048, 1360],
-    "to": ["https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_130958_05ee5ac8-a91c-4e8d-8da1-49886d208b35.png&w=2048&q=85", 2048, 1360],
-    "bu": ["https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_131128_9b5c56dd-1939-4ae5-b02c-48a090535321.png&w=2048&q=85", 2048, 1360],
+    "ga": ["/assets/garments/ga.webp?v=2", 3504, 2336],
+    "gb": ["/assets/garments/gb.webp?v=2", 3504, 2336],
+    "gc": ["/assets/garments/gc.webp?v=2", 3504, 2336],
+    "gd": ["/assets/garments/gd.webp?v=2", 3504, 2336],
+    "ge": ["/assets/garments/ge.webp?v=2", 3504, 2336],
+    "gf": ["/assets/garments/gf.webp?v=2", 3504, 2336],
+    "ba": ["/assets/garments/ba.webp?v=2", 3504, 2336],
+    "bb": ["/assets/garments/bb.webp?v=2", 3504, 2336],
+    "bc": ["/assets/garments/bc.webp?v=2", 3504, 2336],
+    "bd": ["/assets/garments/bd.webp?v=2", 3504, 2336],
+    "be": ["/assets/garments/be.webp?v=2", 3504, 2336],
+    "fa": ["/assets/models/fa.webp?v=2", 2048, 1360],
+    "fb": ["/assets/models/fb.webp?v=2", 2048, 1360],
+    "fc": ["/assets/models/fc.webp?v=2", 2048, 1360],
+    "fd": ["/assets/models/fd.webp?v=2", 2048, 1360],
+    "fe": ["/assets/models/fe.webp?v=2", 2048, 1360],
+    "ff": ["/assets/models/ff.webp?v=2", 2048, 1360],
+    "ka": ["/assets/models/ka.webp?v=2", 2048, 1360],
+    "kb": ["/assets/models/kb.webp?v=2", 2048, 1360],
+    "to": ["/assets/tote/to.webp?v=2", 2048, 1360],
+    "bu": ["/assets/tote/bu.webp?v=2", 2048, 1360],
 }
 
 SEED_PRODUCTS = [
@@ -259,7 +270,7 @@ SEED_PRODUCTS = [
         "variants": [("30", 6), ("32", 12), ("34", 10), ("36", 5)],
     },
     {
-        "id": 18, "slug": "thornby-trench-coat", "name": "Thornby Trench Coat", "category": "Coats",
+        "id": 18, "slug": "orchard-trench-coat", "name": "Orchard Trench Coat", "category": "Coats",
         "price_eur": 365, "rail_height": 310, "is_tall": 1, "default_size_idx": 2,
         "front_box": ["gd", 229, 35, 938, 1110], "back_box": ["bd", 229, 45, 935, 1114],
         "clip": [190, 270, 112, 92], "bunch_box": [1544, 120, 2036, 428],
@@ -543,7 +554,6 @@ SEED_LOOKS = [
 SEED_PROMOS = [
     ("PLANT2027", "10% off planting season order", "percent", 10, 0, 1),
     ("SHED15", "€15 off orders €150+", "fixed", 15, 150, 1),
-    ("LOAMY20", "20% off orders €300+", "percent", 20, 300, 1),
     ("THE2H20", "20% off orders €300+", "percent", 20, 300, 1),
 ]
 
@@ -578,24 +588,46 @@ def utc_now() -> str:
 def get_connection() -> sqlite3.Connection:
     db_path = get_db_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path, check_same_thread=False)
+    conn = sqlite3.connect(db_path, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=10000")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
 
 @contextmanager
-def db_session() -> Iterator[sqlite3.Connection]:
+def db_session(immediate: bool = False) -> Iterator[sqlite3.Connection]:
     conn = get_connection()
     try:
+        if immediate:
+            conn.isolation_level = None
+            conn.execute("BEGIN IMMEDIATE")
         yield conn
-        conn.commit()
+        if immediate:
+            if conn.in_transaction:
+                conn.execute("COMMIT")
+        else:
+            conn.commit()
     except Exception:
-        conn.rollback()
+        if immediate:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+        else:
+            conn.rollback()
         raise
     finally:
         conn.close()
+
+
+def cleanup_stale_sessions(cart_ttl_days: int = 30) -> dict[str, int]:
+    """Delete expired auth sessions and abandoned cart sessions older than cart_ttl_days."""
+    now_iso = utc_now()
+    cart_cutoff = (datetime.now(timezone.utc) - timedelta(days=cart_ttl_days)).isoformat(timespec="seconds")
+    with db_session() as conn:
+        s_cur = conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now_iso,))
+        c_cur = conn.execute("DELETE FROM cart_sessions WHERE updated_at < ?", (cart_cutoff,))
+        return {"expired_sessions": s_cur.rowcount, "stale_carts": c_cur.rowcount}
 
 
 def _hash_password(raw: str) -> str:
@@ -618,6 +650,7 @@ def init_db() -> None:
                 postal_code TEXT DEFAULT '',
                 country TEXT DEFAULT 'United Kingdom',
                 role TEXT NOT NULL DEFAULT 'customer',
+                email_verified INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL
             );
 
@@ -655,7 +688,7 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
                 size_label TEXT NOT NULL,
-                stock INTEGER NOT NULL DEFAULT 0,
+                stock INTEGER NOT NULL DEFAULT 0 CHECK(stock >= 0),
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(product_id, size_label)
             );
@@ -750,12 +783,15 @@ def init_db() -> None:
             """
         )
 
-        # Idempotent schema migration for existing DBs: add custom image columns & nullable order_items.product_id
+        # Idempotent schema migrations for existing DBs
         prod_cols = {r["name"] for r in conn.execute("PRAGMA table_info(products)").fetchall()}
         if "custom_front_image" not in prod_cols:
             conn.execute("ALTER TABLE products ADD COLUMN custom_front_image TEXT DEFAULT NULL")
         if "custom_back_image" not in prod_cols:
             conn.execute("ALTER TABLE products ADD COLUMN custom_back_image TEXT DEFAULT NULL")
+        user_cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "email_verified" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
 
         oi_cols = {r["name"]: r for r in conn.execute("PRAGMA table_info(order_items)").fetchall()}
         if "product_id" in oi_cols and oi_cols["product_id"]["notnull"] == 1:
@@ -840,87 +876,31 @@ def init_db() -> None:
                 (code, desc, dtype, dval, min_sub, active),
             )
 
-        # Seed admin & demo customer accounts
+        # Seed initial admin from environment variables (never hardcoded in frontend UI)
         now = utc_now()
-        if not conn.execute("SELECT id FROM users WHERE email = ?", ("admin@loamy.garden",)).fetchone():
+        admin_email = os.environ.get("THE2H_ADMIN_EMAIL", "admin@the2h.shop").strip().lower()
+        admin_password_env = os.environ.get("THE2H_ADMIN_PASSWORD", "").strip()
+        existing_admin = conn.execute("SELECT id FROM users WHERE role = 'admin' LIMIT 1").fetchone()
+        if not existing_admin:
+            if admin_password_env:
+                raw_admin_pw = admin_password_env
+            else:
+                raw_admin_pw = secrets.token_urlsafe(14)
+                print(
+                    f"[The 2H] Initialized admin account '{admin_email}' with generated password: {raw_admin_pw}\n"
+                    f"[The 2H] Tip: set THE2H_ADMIN_EMAIL and THE2H_ADMIN_PASSWORD in your environment or .env file.",
+                    file=sys.stderr,
+                )
             conn.execute(
                 """
-                INSERT INTO users (email, password_hash, full_name, phone, address, city, postal_code, country, role, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'admin', ?)
+                INSERT INTO users (email, password_hash, full_name, phone, address, city, postal_code, country, role, email_verified, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'admin', 1, ?)
                 """,
                 (
-                    "admin@loamy.garden", _hash_password("loamy2027"),
-                    "Clara Thornby", "+44 1604 555019", "Nine Orchard Row",
-                    "Thornby", "NN6 8SW", "United Kingdom", now,
+                    admin_email, _hash_password(raw_admin_pw),
+                    "Clara Admin", "+44 1604 555019", "2H Orchard Row",
+                    "The 2H Studio", "NN6 8SW", "United Kingdom", now,
                 ),
-            )
-
-        demo_user = conn.execute("SELECT id FROM users WHERE email = ?", ("gardener@loamy.garden",)).fetchone()
-        if not demo_user:
-            cur = conn.execute(
-                """
-                INSERT INTO users (email, password_hash, full_name, phone, address, city, postal_code, country, role, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'customer', ?)
-                """,
-                (
-                    "gardener@loamy.garden", _hash_password("plant2027"),
-                    "Arthur Meadow", "+44 7700 900412", "14 Potting Lane",
-                    "Market Harborough", "LE16 7AB", "United Kingdom", now,
-                ),
-            )
-            demo_user_id = cur.lastrowid
-        else:
-            demo_user_id = demo_user["id"]
-
-        # Seed 2 sample orders if none exist so Admin & Track Order are immediately rich
-        if conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0:
-            cur = conn.execute(
-                """
-                INSERT INTO orders (
-                    order_code, user_id, email, full_name, phone, address, city, postal_code, country,
-                    payment_method, status, subtotal_eur, kit_discount_eur, promo_code, promo_discount_eur,
-                    shipping_eur, total_eur, notes, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    "LMY-2027-1001", demo_user_id, "gardener@loamy.garden", "Arthur Meadow",
-                    "+44 7700 900412", "14 Potting Lane", "Market Harborough", "LE16 7AB", "United Kingdom",
-                    "card", "shipped", 600, 40, None, 0, 0, 560,
-                    "Leave by the greenhouse door.", now,
-                ),
-            )
-            o1 = cur.lastrowid
-            conn.executemany(
-                "INSERT INTO order_items (order_id, product_id, product_name, size_label, unit_price_eur, quantity) VALUES (?, ?, ?, ?, ?, ?)",
-                [
-                    (o1, 0, "Chore Coat", "M", 290, 1),
-                    (o1, 4, "Striped Shirt", "S", 115, 1),
-                    (o1, 8, "Canvas Trouser", "38", 195, 1),
-                ],
-            )
-
-            cur2 = conn.execute(
-                """
-                INSERT INTO orders (
-                    order_code, user_id, email, full_name, phone, address, city, postal_code, country,
-                    payment_method, status, subtotal_eur, kit_discount_eur, promo_code, promo_discount_eur,
-                    shipping_eur, total_eur, notes, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    "LMY-2027-1002", None, "eloise.fenn@example.com", "Eloise Fenn",
-                    "+44 7700 900881", "3 Orchard Cottages", "Cirencester", "GL7 2PQ", "United Kingdom",
-                    "bank", "confirmed", 260, 20, "PLANT2027", 24, 12, 228,
-                    "", now,
-                ),
-            )
-            o2 = cur2.lastrowid
-            conn.executemany(
-                "INSERT INTO order_items (order_id, product_id, product_name, size_label, unit_price_eur, quantity) VALUES (?, ?, ?, ?, ?, ?)",
-                [
-                    (o2, 1, "Clay Overshirt", "M", 165, 1),
-                    (o2, 3, "Bench Apron", "ONE", 95, 1),
-                ],
             )
 
         # Ensure Look 2 back_box fits the wider wicker basket cleanly on updated model sheets
@@ -929,26 +909,94 @@ def init_db() -> None:
             (json.dumps(["kb", 132, 16, 694, 1340]),),
         )
 
-        # Seed reviews (insert any missing seeded reviews cleanly by product+author)
-        for pid, author, loc, rating, title, body, verified in SEED_REVIEWS:
-            if not conn.execute(
-                "SELECT 1 FROM reviews WHERE product_id = ? AND author_name = ?",
-                (pid, author),
-            ).fetchone():
-                conn.execute(
+        # Seed demo customer, sample orders, reviews & subscribers ONLY when THE2H_SEED_DEMO=1 (dev/test mode)
+        seed_demo = os.environ.get("THE2H_SEED_DEMO", "0").strip().lower() in ("1", "true", "yes")
+        if seed_demo:
+            demo_user = conn.execute("SELECT id FROM users WHERE email = ?", ("gardener@the2h.shop",)).fetchone()
+            if not demo_user:
+                cur = conn.execute(
                     """
-                    INSERT INTO reviews (product_id, author_name, author_location, rating, title, body, verified_purchase, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO users (email, password_hash, full_name, phone, address, city, postal_code, country, role, email_verified, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'customer', 1, ?)
                     """,
-                    (pid, author, loc, rating, title, body, verified, now),
+                    (
+                        "gardener@the2h.shop", _hash_password("plant2027"),
+                        "Arthur Meadow", "+44 7700 900412", "14 Potting Lane",
+                        "Market Harborough", "LE16 7AB", "United Kingdom", now,
+                    ),
+                )
+                demo_user_id = cur.lastrowid
+            else:
+                demo_user_id = demo_user["id"]
+
+            if conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 0:
+                cur = conn.execute(
+                    """
+                    INSERT INTO orders (
+                        order_code, user_id, email, full_name, phone, address, city, postal_code, country,
+                        payment_method, status, subtotal_eur, kit_discount_eur, promo_code, promo_discount_eur,
+                        shipping_eur, total_eur, notes, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "2H-2027-A1B2C3D4", demo_user_id, "gardener@the2h.shop", "Arthur Meadow",
+                        "+44 7700 900412", "14 Potting Lane", "Market Harborough", "LE16 7AB", "United Kingdom",
+                        "card", "shipped", 600, 40, None, 0, 0, 560,
+                        "Leave by the greenhouse door.", now,
+                    ),
+                )
+                o1 = cur.lastrowid
+                conn.executemany(
+                    "INSERT INTO order_items (order_id, product_id, product_name, size_label, unit_price_eur, quantity) VALUES (?, ?, ?, ?, ?, ?)",
+                    [
+                        (o1, 0, "Chore Coat", "M", 290, 1),
+                        (o1, 4, "Striped Shirt", "S", 115, 1),
+                        (o1, 8, "Canvas Trouser", "38", 195, 1),
+                    ],
                 )
 
-        # Seed sample newsletter subscribers
-        if conn.execute("SELECT COUNT(*) FROM subscribers").fetchone()[0] == 0:
-            conn.executemany(
-                "INSERT OR IGNORE INTO subscribers (email, lang, created_at) VALUES (?, ?, ?)",
-                [
-                    ("gardener@loamy.garden", "en", now),
-                    ("vuon.dalat@example.com", "vi", now),
-                ],
-            )
+                cur2 = conn.execute(
+                    """
+                    INSERT INTO orders (
+                        order_code, user_id, email, full_name, phone, address, city, postal_code, country,
+                        payment_method, status, subtotal_eur, kit_discount_eur, promo_code, promo_discount_eur,
+                        shipping_eur, total_eur, notes, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "2H-2027-E5F6G7H8", None, "eloise.fenn@example.com", "Eloise Fenn",
+                        "+44 7700 900881", "3 Orchard Cottages", "Cirencester", "GL7 2PQ", "United Kingdom",
+                        "bank", "confirmed", 260, 20, "PLANT2027", 24, 12, 228,
+                        "", now,
+                    ),
+                )
+                o2 = cur2.lastrowid
+                conn.executemany(
+                    "INSERT INTO order_items (order_id, product_id, product_name, size_label, unit_price_eur, quantity) VALUES (?, ?, ?, ?, ?, ?)",
+                    [
+                        (o2, 1, "Clay Overshirt", "M", 165, 1),
+                        (o2, 3, "Bench Apron", "ONE", 95, 1),
+                    ],
+                )
+
+            for pid, author, loc, rating, title, body, verified in SEED_REVIEWS:
+                if not conn.execute(
+                    "SELECT 1 FROM reviews WHERE product_id = ? AND author_name = ?",
+                    (pid, author),
+                ).fetchone():
+                    conn.execute(
+                        """
+                        INSERT INTO reviews (product_id, author_name, author_location, rating, title, body, verified_purchase, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (pid, author, loc, rating, title, body, verified, now),
+                    )
+
+            if conn.execute("SELECT COUNT(*) FROM subscribers").fetchone()[0] == 0:
+                conn.executemany(
+                    "INSERT OR IGNORE INTO subscribers (email, lang, created_at) VALUES (?, ?, ?)",
+                    [
+                        ("gardener@the2h.shop", "en", now),
+                        ("vuon.dalat@example.com", "vi", now),
+                    ],
+                )

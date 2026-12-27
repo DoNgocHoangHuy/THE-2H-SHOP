@@ -1,4 +1,4 @@
-"""Catalog API endpoints for LOAMY products and looks."""
+"""Catalog API endpoints for The 2H products and looks."""
 from __future__ import annotations
 
 import json
