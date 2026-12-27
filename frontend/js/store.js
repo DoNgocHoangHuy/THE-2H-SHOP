@@ -8,7 +8,7 @@
  * - Full Catalogue Grid, Craft & Size Guide, Live Reviews, and Newsletter Footer
  */
 import { api } from './api.js';
-import { createDrawerController } from './drawers.js';
+import { createDrawerController } from './drawers.js?v=3';
 import { getLang, localizeProduct, t, toggleLang } from './i18n.js';
 import { createEditorialSections } from './sections.js';
 import { getTheme, initTheme, toggleTheme } from './theme.js';

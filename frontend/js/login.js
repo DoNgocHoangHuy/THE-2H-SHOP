@@ -1,6 +1,6 @@
 /** Standalone Editorial Sign In & Member Registration Controller for The 2H. */
-import { api } from './api.js';
-import { getLang, t, toggleLang } from './i18n.js';
+import { api } from './api.js?v=3';
+import { getLang, t, toggleLang } from './i18n.js?v=3';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);

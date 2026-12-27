@@ -1,6 +1,6 @@
 /** The 2H Studio Ledger SPA (Sidebar Shell + Dark/Light + EN/VI + Full CRUD & Analytics) */
-import { api } from './api.js';
-import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js';
+import { api } from './api.js?v=3';
+import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=3';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);
