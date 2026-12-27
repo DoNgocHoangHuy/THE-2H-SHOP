@@ -49,6 +49,8 @@ SHEETS = {
     "fb": ["/assets/models/fb.png?v=3", 2048, 1360],
     "fc": ["/assets/models/fc.png?v=1", 2048, 1360],
     "fd": ["/assets/models/fd.png?v=1", 2048, 1360],
+    "fe": ["/assets/models/fe.png?v=1", 2048, 1360],
+    "ff": ["/assets/models/ff.png?v=1", 2048, 1360],
     "ka": ["/assets/models/ka.png?v=3", 2048, 1360],
     "kb": ["/assets/models/kb.png?v=3", 2048, 1360],
     "to": ["https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261225_130958_05ee5ac8-a91c-4e8d-8da1-49886d208b35.png&w=2048&q=85", 2048, 1360],
@@ -499,6 +501,42 @@ SEED_LOOKS = [
         "alt_text": "Young man in an orchard waxed parka, fisherman rib sweater and kneeler trousers, carrying a garden trug",
         "front_box": ["fd", 1350, 27, 1916, 1342], "back_box": ["fd", 1350, 27, 1916, 1342],
         "center_x": [1679, 1679], "garment_ids": [12, 15, 11],
+    },
+    {
+        "id": 12, "who": "HER",
+        "alt_text": "Young woman in a stone gabardine trench coat, slate cable-knit cardigan and selvedge utility pants, carrying a herb basket",
+        "front_box": ["fe", 57, 130, 606, 1281], "back_box": ["fe", 57, 130, 606, 1281],
+        "center_x": [382, 382], "garment_ids": [18, 19, 14],
+    },
+    {
+        "id": 13, "who": "HIM",
+        "alt_text": "Young man in a cream shearling fleece vest, olive canvas dungarees and striped shirt, holding secateurs and eucalyptus",
+        "front_box": ["fe", 814, 83, 1337, 1283], "back_box": ["fe", 814, 83, 1337, 1283],
+        "center_x": [1024, 1024], "garment_ids": [27, 20, 4],
+    },
+    {
+        "id": 14, "who": "HER",
+        "alt_text": "Young woman in a rust linen cross-back apron, cream lambswool jumper and moss trousers, holding potted rosemary",
+        "front_box": ["fe", 1460, 132, 1858, 1281], "back_box": ["fe", 1460, 132, 1858, 1281],
+        "center_x": [1676, 1676], "garment_ids": [25, 7, 5],
+    },
+    {
+        "id": 15, "who": "HIM",
+        "alt_text": "Young man in a navy waxed utility vest, clay overshirt and charcoal twill dungarees, carrying a watering can",
+        "front_box": ["ff", 115, 80, 644, 1308], "back_box": ["ff", 115, 80, 644, 1308],
+        "center_x": [439, 439], "garment_ids": [26, 1, 22],
+    },
+    {
+        "id": 16, "who": "HER",
+        "alt_text": "Young woman in a sage canvas tool vest, striped shirt and terracotta canvas shorts, holding a trowel and garden twine",
+        "front_box": ["ff", 814, 138, 1237, 1307], "back_box": ["ff", 814, 138, 1237, 1307],
+        "center_x": [1026, 1026], "garment_ids": [28, 4, 31],
+    },
+    {
+        "id": 17, "who": "HIM",
+        "alt_text": "Young man in an indigo denim apron, sage linen potting smock and olive fatigue shorts, carrying a wooden seed crate",
+        "front_box": ["ff", 1419, 82, 1822, 1308], "back_box": ["ff", 1419, 82, 1822, 1308],
+        "center_x": [1623, 1623], "garment_ids": [23, 13, 29],
     },
 ]
 

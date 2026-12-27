@@ -88,16 +88,27 @@
 <section id="looks" class="stage-section" aria-label="The Looks">
   <div id="stage"></div>
   <div id="panel">
-    <div class="look-bar">
-      <p class="cap" id="lcap"></p>
+    <div class="look-top-row">
+      <div class="look-filters" id="lookFilters" role="tablist" aria-label="Filter looks">
+        <button type="button" class="cap look-pill on" data-who="ALL" id="lookFiltAll">All</button>
+        <button type="button" class="cap look-pill" data-who="HER" id="lookFiltHer">Her</button>
+        <button type="button" class="cap look-pill" data-who="HIM" id="lookFiltHim">Him</button>
+      </div>
       <div class="look-ctrl">
-        <span class="cap" id="lookCounter">01 / 12</span>
+        <span class="cap" id="lookCounter">01 / 18</span>
         <div class="nav-arrows">
           <button type="button" id="lookPrev" class="arrow-btn" aria-label="Prev Look">&larr;</button>
           <button type="button" id="lookNext" class="arrow-btn" aria-label="Next Look">&rarr;</button>
         </div>
       </div>
     </div>
+    <div class="look-bar">
+      <div class="look-title-wrap">
+        <h2 id="lookTitle">Morning Watering</h2>
+        <p class="cap" id="lcap"></p>
+      </div>
+    </div>
+    <div class="look-dots" id="lookDots" aria-label="Look selector"></div>
     <div class="line"></div>
     <div id="cols"></div>
     <div id="rack"><div id="rackbar"></div></div>

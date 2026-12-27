@@ -69,7 +69,7 @@ async function boot() {
   const idToIndex = new Map(G.map((g, idx) => [g.id, idx]));
   const BU = G.map((g) => g.bunch);
 
-  const L = catalog.looks
+  const ALL_L = catalog.looks
     .map((lk) => ({
       id: lk.id,
       f: lk.front_box,
@@ -80,6 +80,8 @@ async function boot() {
       a: lk.alt_text,
     }))
     .filter((lk) => lk.g.length > 0);
+  let lookFilter = 'ALL';
+  let L = ALL_L;
 
   const SM = Math.min(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 3) < 1100 && innerWidth < 820;
 
@@ -269,11 +271,11 @@ async function boot() {
         .filter(([g]) => g.f[0] === k || g.b[0] === k)
         .map(([g, h]) => [g.f[0] === k ? g.f : g.b, h]);
     const lk = (k) =>
-      L.filter((l) => l.f[0] === k || l.b[0] === k).map((l) => [l.f[0] === k ? l.f : l.b, geo.h]);
+      ALL_L.filter((l) => l.f[0] === k || l.b[0] === k).map((l) => [l.f[0] === k ? l.f : l.b, geo.h]);
     const frontGarmentSheets = [...new Set(G.map((g) => g.f[0]))];
     const allGarmentSheets = [...new Set(G.flatMap((g) => [g.f[0], g.b[0]]))];
-    const frontModelSheets = [...new Set(L.map((l) => l.f[0]))];
-    const backModelSheets = [...new Set(L.filter((l) => l.b[0] !== l.f[0]).map((l) => l.b[0]))];
+    const frontModelSheets = [...new Set(ALL_L.map((l) => l.f[0]))];
+    const backModelSheets = [...new Set(ALL_L.filter((l) => l.b[0] !== l.f[0]).map((l) => l.b[0]))];
     const T = 352 * U;
     const S = C ? U * 0.78 : U;
     const first = Promise.all(
@@ -657,6 +659,12 @@ async function boot() {
     $('#railNext')?.setAttribute('aria-label', t('railNext'));
     $('#lookPrev')?.setAttribute('aria-label', t('lookPrev'));
     $('#lookNext')?.setAttribute('aria-label', t('lookNext'));
+    const herCnt = ALL_L.filter((l) => l.w === 'HER').length;
+    const himCnt = ALL_L.filter((l) => l.w === 'HIM').length;
+    if ($('#lookFiltAll')) $('#lookFiltAll').textContent = t('lookFiltAll', ALL_L.length);
+    if ($('#lookFiltHer')) $('#lookFiltHer').textContent = t('lookFiltHer', herCnt);
+    if ($('#lookFiltHim')) $('#lookFiltHim').textContent = t('lookFiltHim', himCnt);
+    renderLookDots();
     $('#seasonText').innerHTML = `${t('seasonTop')}<span><br>${t('seasonSub')}</span>`;
     $('#shedNote').innerHTML = t('shedNote');
     $('#dragHintText').textContent = t('dragHint');
@@ -714,13 +722,17 @@ async function boot() {
       grow();
     }
 
-    const sw = C ? W : W - (550 + 45 + 40) * U, sh = C ? 470 * U : H;
+    const sw = C ? W : W - (558 + 45 + 36) * U, sh = C ? 470 * U : H;
     stage.style.width = sw + 'px';
     stage.style.height = sh + 'px';
     geo = C
       ? { fx: W / 2, dx: Math.min(W * 0.345, 190 * U), fl: 456 * U, h: 376 * U, s: 0.56, tx: W / 2 + Math.min(W * 0.26, 140 * U), th: 196 * U }
       : { fx: sw * 0.485, dx: sw * 0.336, fl: H - 54 * U, h: 742 * U, s: 0.56, tx: sw * 0.775, th: 300 * U };
     firstCut = warm();
+    buildLookStage();
+  }
+
+  function buildLookStage() {
     M.forEach((e) => e.remove());
     M = L.map((l, i) => {
       const e = D.createElement('button'), full = geo.h;
@@ -744,8 +756,61 @@ async function boot() {
       stage.append(e);
       return Object.assign(e, { i, bw, fr: f, bk: b, fx, flip: 0, hasBack });
     });
+    renderLookDots();
     drawLooks();
     fillRack(cur(), 0);
+  }
+
+  function renderLookDots() {
+    const el = $('#lookDots');
+    if (!el) return;
+    const titles = t('lookTitles') || {};
+    el.textContent = '';
+    L.forEach((l, idx) => {
+      const b = D.createElement('button');
+      b.type = 'button';
+      b.className = 'look-dot' + (idx === cur() ? ' on' : '');
+      const lbl = `${String(idx + 1).padStart(2, '0')} · ${titles[l.id] || l.a}`;
+      b.title = lbl;
+      b.setAttribute('aria-label', lbl);
+      b.onclick = () => jumpToLook(idx);
+      el.append(b);
+    });
+  }
+
+  function setLookFilter(who) {
+    if (lookFilter === who) return;
+    const filtered = who === 'ALL' ? ALL_L : ALL_L.filter((l) => l.w === who);
+    if (!filtered.length) return;
+    touch();
+    kill(mv);
+    mv = null;
+    queued = 0;
+    turnQ = null;
+    lookFilter = who;
+    L = filtered;
+    P = 0;
+    shown = -1;
+    D.querySelectorAll('#lookFilters .look-pill').forEach((b) => {
+      b.classList.toggle('on', b.dataset.who === who);
+    });
+    buildLookStage();
+  }
+
+  function inspectOnRail(idx) {
+    const s = slots[idx];
+    railS.scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
+    const launch = () => {
+      if (s) {
+        rxT = clamp(W / 2 - s.x0 - s.w / 2, rmin, 0);
+        rx = rxT;
+        drawRail();
+      }
+      takeDown(idx);
+    };
+    if (open === idx) return;
+    if (open !== null) hangBack(() => setTimeout(launch, 120));
+    else setTimeout(launch, 380);
   }
 
   const HB = (i) =>
@@ -1092,8 +1157,7 @@ async function boot() {
   );
 
   /* ---------- looks ---------- */
-  const N = L.length;
-  const mod = (i) => ((i % N) + N) % N;
+  const mod = (i) => ((i % L.length) + L.length) % L.length;
   const cur = () => mod(Math.round(P));
   let mv = null, queued = 0, shown = -1, turnQ = null;
   const settle = () => {
@@ -1107,6 +1171,7 @@ async function boot() {
     if (m && m.hasBack && Math.abs(m.d) < 0.01) flipTo(m, 1);
   };
   function drawLooks() {
+    const N = L.length;
     for (const e of M) {
       let d = mod(e.i - P);
       if (d > N / 2) d -= N;
@@ -1156,18 +1221,43 @@ async function boot() {
       }
     );
   }
+  function jumpToLook(targetIdx) {
+    const curIdx = cur();
+    if (targetIdx === curIdx) return;
+    const N = L.length;
+    let diff = (targetIdx - curIdx + N) % N;
+    if (diff > N / 2) diff -= N;
+    touch();
+    if (Math.abs(diff) <= 2 && !mv) {
+      step(diff);
+      return;
+    }
+    kill(mv);
+    mv = null;
+    queued = 0;
+    turnQ = null;
+    M.forEach((e) => e.flip && flipTo(e, 0));
+    P = targetIdx;
+    drawLooks();
+    fillRack(targetIdx, diff > 0 ? 1 : -1);
+    rest(2500);
+  }
   function fillRack(i, dir) {
     const same = shown === i;
     if (dir && same) return;
     shown = i;
     const ctr = $('#lookCounter');
-    if (ctr) ctr.textContent = `${String(i + 1).padStart(2, '0')} / ${String(N).padStart(2, '0')}`;
-    const l = L[i], old = rackS, S = C ? U * 0.82 : U, w = C ? W - 36 * U : 550 * U;
+    if (ctr) ctr.textContent = `${String(i + 1).padStart(2, '0')} / ${String(L.length).padStart(2, '0')}`;
+    D.querySelectorAll('#lookDots .look-dot').forEach((d, idx) => d.classList.toggle('on', idx === i));
+    const l = L[i], old = rackS, S = C ? U * 0.82 : U, w = C ? W - 36 * U : 558 * U;
     const n = l.g.length, rh = rack.clientHeight || 260 * U, top = 14 * U;
     const text = () => {
       const numWord = t('numMap')[n] || String(n);
       const whoWord = l.w === 'HER' ? t('whoHER') : t('whoHIM');
-      $('#lcap').innerHTML = `${t('onPlot')}<br>${t('lookMeta', numWord, whoWord)}`;
+      const titles = t('lookTitles') || {};
+      const titleEl = $('#lookTitle');
+      if (titleEl) titleEl.textContent = titles[l.id] || l.a;
+      $('#lcap').textContent = `${t('onPlot')} · ${t('lookMeta', numWord, whoWord)}`;
       cols.classList.toggle('cols-4', n >= 4);
       cols.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
       cols.textContent = '';
@@ -1176,10 +1266,17 @@ async function boot() {
         const gLoc = localizeProduct(gRaw);
         const c = D.createElement('div');
         c.className = 'col';
-        c.innerHTML = `<h3>${gLoc.n}</h3><p class="copy">${gLoc.s}</p><p class="price">€${gRaw.p}</p><div class="sizes"></div><button class="btn" type="button">${t('addBtn')}</button>`;
+        c.innerHTML = `<h3 title="${t('inspectOnRail')}">${gLoc.n}</h3><p class="copy">${gLoc.s}</p><p class="price">€${gRaw.p}</p><div class="sizes"></div><button class="btn" type="button">${t('addBtn')}</button>`;
         sizes(c.children[3], gIdx);
         const h = c.firstChild, e = rackS[k];
-        c.onpointerenter = () => h.classList.add('hot');
+        h.onclick = () => inspectOnRail(gIdx);
+        c.onpointerenter = () => {
+          h.classList.add('hot');
+          if (e && !e.mov) {
+            e.v += 16;
+            wake();
+          }
+        };
         c.onpointerleave = () => h.classList.remove('hot');
         c.lastChild.onclick = async () => {
           touch();
@@ -1197,7 +1294,9 @@ async function boot() {
         cols.append(c);
       });
       const s = l.g.reduce((a, gIdx) => a + G[gIdx].p, 0);
-      $('#sum').innerHTML = `<s>€${s}</s>€${Math.round((s * 0.93) / 5) * 5}`;
+      const kitPrice = Math.round((s * 0.93) / 5) * 5;
+      const saveAmt = Math.max(0, s - kitPrice);
+      $('#sum').innerHTML = `<s>€${s}</s>€${kitPrice}${saveAmt > 0 ? `<span class="kit-save">${t('kitSaveTag', saveAmt)}</span>` : ''}`;
     };
     const cw = w / n;
     rackS = l.g.map((gIdx, k) => {
@@ -1231,6 +1330,7 @@ async function boot() {
         put(e);
       });
       cols.style.opacity = $('#lcap').style.opacity = 1;
+      if ($('#lookTitle')) $('#lookTitle').style.opacity = 1;
       return;
     }
     rackS.forEach((e, k) => {
@@ -1261,6 +1361,7 @@ async function boot() {
     });
     let sw = false;
     const cap = $('#lcap');
+    const titleEl = $('#lookTitle');
     tw(0.36, (k) => {
       if (k >= 0.3 && !sw) {
         sw = true;
@@ -1268,6 +1369,7 @@ async function boot() {
       }
       const o = k < 0.3 ? 1 - k / 0.3 : seg(k, 0.3, 1);
       cols.style.opacity = cap.style.opacity = o;
+      if (titleEl) titleEl.style.opacity = o;
     });
   }
 
@@ -1316,21 +1418,7 @@ async function boot() {
       setToteBadge(cart.item_count, true);
       showToast(`${localizeProduct(g).n} (${sz}) — ${t('added')}`);
     },
-    onInspectOnRail: (idx) => {
-      const s = slots[idx];
-      railS.scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
-      const launch = () => {
-        if (s) {
-          rxT = clamp(W / 2 - s.x0 - s.w / 2, rmin, 0);
-          rx = rxT;
-          drawRail();
-        }
-        takeDown(idx);
-      };
-      if (open === idx) return;
-      if (open !== null) hangBack(() => setTimeout(launch, 120));
-      else setTimeout(launch, 380);
-    },
+    onInspectOnRail: inspectOnRail,
     onOpenDrawer: (tab) => drawers.open(tab),
     onReviewPosted: () => refreshLiveStock(),
     toast: showToast,
@@ -1461,6 +1549,9 @@ async function boot() {
     touch();
     step(1);
   });
+  D.querySelectorAll('#lookFilters .look-pill').forEach((btn) => {
+    btn.addEventListener('click', () => setLookFilter(btn.dataset.who));
+  });
   let wx = 0, wt = 0;
   stage.addEventListener(
     'wheel',
@@ -1546,7 +1637,7 @@ async function boot() {
     });
     const read = (target) => {
       if (drawers.isOpen || !target || !target.closest) return setC('');
-      if (target.closest('nav,#piece,#back,#railNav,.look-bar,#cols,#all,#drawer,#drawerBackdrop,#catalogue,#craft,#notes,#footer')) return setC('');
+      if (target.closest('nav,#piece,#back,#railNav,.look-top-row,.look-bar,.look-dots,#cols,#all,#drawer,#drawerBackdrop,#catalogue,#craft,#notes,#footer')) return setC('');
       if (target.closest('#heroBox .slot')) return setC(t('curTurn'));
       if (target.closest('#rackBig .slot') && open === null) return setC(t('curView'), 1);
       const m = target.closest('.model');

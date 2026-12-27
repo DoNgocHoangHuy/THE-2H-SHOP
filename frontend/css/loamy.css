@@ -154,15 +154,28 @@ nav{position:fixed;z-index:50;inset:0 0 auto 0;height:calc(74*var(--u));padding:
 .model .sp{position:absolute;bottom:0;will-change:opacity}
 .model .bk{opacity:0}
 .model::before{content:"";position:absolute;left:8%;right:8%;bottom:-1.2%;height:3.4%;border-radius:50%;background:radial-gradient(closest-side,var(--ground-shadow),rgba(40,28,24,0))}
-#panel{position:absolute;right:var(--m);top:calc(112*var(--u));width:calc(550*var(--u));height:calc(100svh - 154*var(--u));display:flex;flex-direction:column}
+#panel{position:absolute;right:var(--m);top:calc(96*var(--u));width:calc(558*var(--u));height:calc(100svh - 134*var(--u));display:flex;flex-direction:column}
+.look-top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:calc(10*var(--u))}
+.look-filters{display:inline-flex;border:1px solid var(--hair)}
+.look-pill{padding:5px 10px;font-size:max(9.5px,calc(10*var(--u)))!important;line-height:1.1;transition:background .2s,color .2s;white-space:nowrap}
+.look-pill + .look-pill{border-left:1px solid var(--hair)}
+.look-pill:hover:not(.on){background:var(--surface-subtle)}
+.look-pill.on{background:var(--ink);color:var(--ink-inv)}
 .look-bar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.look-title-wrap{display:flex;flex-direction:column;gap:2px;min-width:0}
+#lookTitle{font-stretch:62%;font-weight:700;font-size:max(22px,calc(34*var(--u)));letter-spacing:-.025em;line-height:1;transition:opacity .25s}
 .look-ctrl{display:flex;align-items:center;gap:10px;flex:none}
 #lookCounter{color:var(--ink-muted);white-space:nowrap}
-#panel .line{height:1px;background:var(--hair);margin:calc(14*var(--u)) 0 calc(16*var(--u))}
+.look-dots{display:flex;gap:4px;margin-top:calc(11*var(--u));height:6px;align-items:center}
+.look-dot{flex:1;height:2px;background:var(--hair-soft);padding:6px 0;background-clip:content-box;transition:background-color .22s,flex-grow .25s,height .2s;cursor:pointer}
+.look-dot:hover{background-color:var(--ink)}
+.look-dot.on{flex:2.4;height:3px;background-color:var(--accent)}
+#panel .line{height:1px;background:var(--hair);margin:calc(10*var(--u)) 0 calc(14*var(--u))}
 #cols{display:grid;gap:calc(22*var(--u))}
 #cols.cols-4{gap:calc(14*var(--u))}
 .col{display:flex;flex-direction:column;min-width:0}
-.col h3{font-stretch:62%;font-weight:700;font-size:max(17px,calc(25*var(--u)));letter-spacing:-.015em;line-height:1.05;white-space:nowrap;transition:color .2s}
+.col h3{font-stretch:62%;font-weight:700;font-size:max(17px,calc(25*var(--u)));letter-spacing:-.015em;line-height:1.05;white-space:nowrap;transition:color .2s;cursor:pointer}
+.col h3:hover{color:var(--accent)}
 #cols.cols-4 .col h3{font-size:max(14px,calc(19*var(--u)));white-space:normal;line-height:1.08;min-height:2.16em}
 .col h3.hot{color:var(--accent)}
 .col .copy{font-size:max(11px,calc(12.5*var(--u)));line-height:1.45;margin:calc(8*var(--u)) 0 calc(9*var(--u));min-height:2.9em}
@@ -176,8 +189,9 @@ nav{position:fixed;z-index:50;inset:0 0 auto 0;height:calc(74*var(--u));padding:
 #cols.cols-4 .col .btn{height:max(30px,calc(38*var(--u)));font-size:max(10.5px,calc(11.5*var(--u)))}
 #rack{position:relative;flex:1;min-height:0;margin-top:calc(16*var(--u));overflow:hidden}
 #rackbar{position:absolute;left:0;right:0;height:max(2px,calc(3*var(--u)));background:var(--rackbar-grad)}
-#all{display:flex;align-items:center;justify-content:space-between;height:max(42px,calc(54*var(--u)));padding:0 calc(34*var(--u));flex:none}
-#all s{opacity:.6;font-weight:500;margin-right:.6em}
+#all{display:flex;align-items:center;justify-content:space-between;height:max(42px,calc(54*var(--u)));padding:0 calc(28*var(--u));flex:none}
+#all s{opacity:.6;font-weight:500;margin-right:.55em}
+#all .kit-save{display:inline-block;margin-left:.65em;padding:2px 6px;background:var(--accent);color:var(--accent-text);font-size:max(9px,calc(9.5*var(--u)));letter-spacing:.08em;vertical-align:middle}
 .fly{position:absolute;inset:0;pointer-events:none;z-index:20;overflow:hidden}
 .tote{position:absolute;visibility:hidden;transform-origin:50% 100%;will-change:transform,opacity}
 .tote .sp{position:absolute;left:0;top:0}

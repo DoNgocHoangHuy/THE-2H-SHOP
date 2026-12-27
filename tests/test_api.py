@@ -38,6 +38,7 @@ def test_health_and_security_headers(client: TestClient):
         "/assets/garments/gf.png",
         "/assets/models/fa.png", "/assets/models/fb.png",
         "/assets/models/fc.png", "/assets/models/fd.png",
+        "/assets/models/fe.png", "/assets/models/ff.png",
         "/assets/models/ka.png", "/assets/models/kb.png",
     ]:
         r = client.get(path)
@@ -58,9 +59,11 @@ def test_catalog_products_looks_and_ratings(client: TestClient):
     # Verify interleaved rail order: no two adjacent products share the same category!
     cats_in_order = [p["category"] for p in data["products"]]
     assert all(cats_in_order[i] != cats_in_order[i + 1] for i in range(len(cats_in_order) - 1))
-    assert len(data["looks"]) == 12
+    assert len(data["looks"]) == 18
     assert all(2 <= len(lk["garment_ids"]) <= 3 for lk in data["looks"])
     assert data["sheets"]["fa"][0].startswith("/assets/models/fa.png")
+    assert data["sheets"]["fe"][0].startswith("/assets/models/fe.png")
+    assert data["sheets"]["ff"][0].startswith("/assets/models/ff.png")
     assert data["sheets"]["gc"][0].startswith("/assets/garments/gc.png")
     assert data["sheets"]["gf"][0].startswith("/assets/garments/gf.png")
 
