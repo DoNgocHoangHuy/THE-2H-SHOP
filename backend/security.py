@@ -163,13 +163,8 @@ def get_current_admin(request: Request) -> Optional[dict]:
     return get_current_user(request, cookie_name=ADMIN_SESSION_COOKIE)
 
 
-def get_active_actor(request: Request) -> Optional[dict]:
-    """Return signed-in member session, or active studio admin session when browsing storefront."""
-    return get_current_user(request) or get_current_admin(request)
-
-
 def require_user(request: Request) -> dict:
-    user = get_active_actor(request)
+    user = get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Please sign in to continue.")
     return user

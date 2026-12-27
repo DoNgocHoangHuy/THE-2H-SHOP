@@ -1,6 +1,6 @@
 /** Full-stack slide-over drawer controller: Tote, Checkout, Order Tracking, Account Auth (EN/VI). */
-import { api } from './api.js?v=3';
-import { getLang, PRODUCT_VI, t } from './i18n.js?v=3';
+import { api } from './api.js?v=4';
+import { getLang, PRODUCT_VI, t } from './i18n.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const esc = (str) =>
@@ -45,25 +45,29 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     paymentMethod: 'card',
   };
 
-  const activeUser = () => state.user || state.adminUser;
+  const isAdminOnly = () => !state.user && Boolean(state.adminUser);
 
   function syncChromeLang() {
     if (closeBtn) closeBtn.textContent = t('dClose');
     const tabMap = { tote: t('dTabTote'), track: t('dTabTrack'), account: t('dTabAccount') };
-    const u = activeUser();
+    // Admin preview mode never shows customer Track / Account drawer tabs
+    tabsEl.hidden = isAdminOnly();
     tabsEl.querySelectorAll('button').forEach((b) => {
       if (tabMap[b.dataset.tab]) b.textContent = tabMap[b.dataset.tab];
-      if (b.dataset.tab === 'account') b.hidden = !u;
+      if (b.dataset.tab === 'account') b.hidden = !state.user;
     });
     syncNavUser();
   }
 
   function syncNavUser() {
     if (!accountBtn) return;
-    const u = activeUser();
-    if (u) {
-      const first = (u.full_name || t('navAccount')).split(' ')[0];
-      accountBtn.textContent = u.role === 'admin' ? `${first} (${t('navAdmin')})` : first;
+    accountBtn.classList.toggle('is-admin-link', isAdminOnly());
+    if (state.user) {
+      const first = (state.user.full_name || t('navAccount')).split(' ')[0];
+      accountBtn.textContent = first;
+    } else if (state.adminUser) {
+      const first = (state.adminUser.full_name || t('navAdmin')).split(' ')[0];
+      accountBtn.textContent = `${t('navAdmin')} · ${first}`;
     } else {
       accountBtn.textContent = t('navSignIn');
     }
@@ -78,7 +82,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
       state.user = meRes.user || null;
       state.adminUser = admRes.user || null;
       syncChromeLang();
-      if (activeUser()) {
+      if (state.user) {
         const oRes = await api.getMyOrders();
         state.myOrders = oRes.orders || [];
       } else {
@@ -108,13 +112,16 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
   }
 
   function open(view = 'tote') {
-    // Dedicated standalone /login page whenever a guest clicks Sign In or attempts to Checkout
-    const u = activeUser();
-    if (view === 'account' && !u) {
+    // Admin previewing storefront: clicking Admin or Track jumps straight to /admin (never customer drawer)
+    if (isAdminOnly() && (view === 'account' || view === 'track')) {
+      window.location.href = '/admin';
+      return;
+    }
+    if (view === 'account' && !state.user) {
       window.location.href = '/login';
       return;
     }
-    if (view === 'checkout' && !u) {
+    if (view === 'checkout' && !state.user) {
       window.location.href = '/login?next=%2F%3Fopen%3Dcheckout';
       return;
     }
@@ -130,8 +137,8 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
       refreshCart().then(() => isOpen && render());
     } else if (view === 'account') {
       refreshUser().then(() => {
-        if (!activeUser()) {
-          window.location.href = '/login';
+        if (!state.user) {
+          window.location.href = isAdminOnly() ? '/admin' : '/login';
           return;
         }
         if (isOpen) render();
@@ -249,11 +256,24 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
         <div class="tot-row grand"><span class="cap">${esc(t('dTotal'))}</span><span>€${c.total_eur}</span></div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <button type="button" class="btn d-btn" id="checkoutStartBtn">${esc(activeUser() ? t('dProceedCheckout', c.total_eur) : t('dSignInToCheckout', c.total_eur))}</button>
-        ${!activeUser() ? `<p style="font-size:12.5px;line-height:1.45;color:var(--ink-muted);text-align:center">${esc(t('dLoginCheckoutNote'))}</p>` : ''}
-        <button type="button" class="btn line d-btn-sm" id="clearToteBtn">${esc(t('dEmptyTote'))}</button>
-      </div>
+      ${
+        isAdminOnly()
+          ? `
+        <div class="admin-preview-box">
+          <p style="font-size:12.5px;line-height:1.5;color:var(--ink-muted)">${esc(t('dAdminPreviewNote'))}</p>
+          <a href="/admin" class="btn d-btn" style="display:grid;place-items:center;text-decoration:none">${esc(t('dOpenAdmin'))}</a>
+          <a href="/login?next=%2F%3Fopen%3Dcheckout" class="btn line d-btn-sm" style="display:grid;place-items:center;text-decoration:none">${esc(t('dSignInMemberTest'))}</a>
+          <button type="button" class="btn line d-btn-sm" id="clearToteBtn">${esc(t('dEmptyTote'))}</button>
+        </div>
+      `
+          : `
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button type="button" class="btn d-btn" id="checkoutStartBtn">${esc(state.user ? t('dProceedCheckout', c.total_eur) : t('dSignInToCheckout', c.total_eur))}</button>
+          ${!state.user ? `<p style="font-size:12.5px;line-height:1.45;color:var(--ink-muted);text-align:center">${esc(t('dLoginCheckoutNote'))}</p>` : ''}
+          <button type="button" class="btn line d-btn-sm" id="clearToteBtn">${esc(t('dEmptyTote'))}</button>
+        </div>
+      `
+      }
     `;
 
     if (paintThumbById) {
@@ -313,18 +333,21 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
       toast?.(t('dEmptyTote'));
     };
 
-    bodyEl.querySelector('#checkoutStartBtn').onclick = () => {
-      if (!activeUser()) {
-        window.location.href = '/login?next=%2F%3Fopen%3Dcheckout';
-        return;
-      }
-      activeView = 'checkout';
-      render();
-    };
+    const checkoutStartBtn = bodyEl.querySelector('#checkoutStartBtn');
+    if (checkoutStartBtn) {
+      checkoutStartBtn.onclick = () => {
+        if (!state.user) {
+          window.location.href = '/login?next=%2F%3Fopen%3Dcheckout';
+          return;
+        }
+        activeView = 'checkout';
+        render();
+      };
+    }
   }
 
   function renderCheckout() {
-    if (!activeUser()) {
+    if (!state.user) {
       window.location.href = '/login?next=%2F%3Fopen%3Dcheckout';
       return;
     }
@@ -334,7 +357,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
       activeView = 'tote';
       return renderTote();
     }
-    const u = activeUser() || {};
+    const u = state.user || {};
 
     bodyEl.innerHTML = `
       <button type="button" class="rm-btn cap" id="backToTote" style="align-self:flex-start">${esc(t('dBackTote'))}</button>
@@ -433,7 +456,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
         const res = await api.placeOrder(payload);
         state.lastOrder = res.order;
         await refreshCart();
-        if (activeUser()) await refreshUser();
+        if (state.user) await refreshUser();
         onOrderPlaced?.(res.order);
         activeView = 'receipt';
         render();
@@ -563,7 +586,11 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
   }
 
   function renderAccount() {
-    const u = activeUser();
+    if (isAdminOnly()) {
+      window.location.href = '/admin';
+      return;
+    }
+    const u = state.user;
     if (!u) {
       window.location.href = '/login';
       return;
@@ -649,8 +676,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
             postal_code: fd.get('postal_code') || '',
             country: fd.get('country') || 'United Kingdom',
           });
-          if (state.user) state.user = res.user;
-          else state.adminUser = res.user;
+          state.user = res.user;
           editingProfile = false;
           syncNavUser();
           toast?.(t('dProfileSaved'));
@@ -662,8 +688,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     }
 
     bodyEl.querySelector('#logoutBtn').onclick = async () => {
-      if (state.user) await api.logout();
-      if (state.adminUser) await api.adminLogout();
+      await api.logout();
       editingProfile = false;
       await refreshUser();
       syncChromeLang();
@@ -675,8 +700,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
       btn.onclick = async () => {
         try {
           const ord = state.myOrders.find((x) => x.order_code === btn.dataset.track);
-          const cur = activeUser();
-          const contact = (ord && ord.email) || (cur && cur.email) || '';
+          const contact = (ord && ord.email) || (state.user && state.user.email) || '';
           const res = await api.lookupOrder(btn.dataset.track, contact);
           state.trackedOrder = res.order;
           activeView = 'track';

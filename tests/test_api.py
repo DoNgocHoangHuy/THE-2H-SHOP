@@ -659,7 +659,7 @@ def test_strict_role_login_portal_isolation(client: TestClient):
     assert client.get("/api/auth/admin/me").json()["user"] is None
     assert client.get("/api/admin/overview").status_code == 403
 
-    # Admin logs into admin portal -> admin cookie active, storefront member session stays None!
+    # Admin logs into admin portal -> admin cookie active, storefront member session stays None & cannot place customer orders!
     admin_ok = client.post(
         "/api/auth/admin/login",
         json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD},
@@ -668,6 +668,15 @@ def test_strict_role_login_portal_isolation(client: TestClient):
     assert client.get("/api/auth/admin/me").json()["user"]["role"] == "admin"
     assert client.get("/api/auth/me").json()["user"] is None
     assert client.get("/api/admin/overview").status_code == 200
+    assert client.post("/api/cart/items", json={"product_id": 0, "size_label": "M", "quantity": 1}).status_code == 200
+    assert client.post(
+        "/api/orders",
+        json={
+            "full_name": "Admin Try", "email": TEST_ADMIN_EMAIL, "phone": "+84 900 111 222",
+            "address": "2H Studio", "city": "Hanoi", "postal_code": "100000",
+            "country": "Vietnam", "payment_method": "cod",
+        },
+    ).status_code == 401
 
     # Customer logs into member portal in a separate client -> member session works, admin endpoints 403
     with TestClient(app) as member_c:
