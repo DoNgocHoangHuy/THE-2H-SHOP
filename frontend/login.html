@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 2H | Sign In</title>
+<meta name="description" content="Sign in or create your member account at The 2H Garden Workwear.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23b3121d'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='%23fff' font-family='Arial,sans-serif' font-weight='800' font-size='15' letter-spacing='-0.5'%3E2H%3C/text%3E%3C/svg%3E">
+<script>
+  try {
+    const t = localStorage.getItem('the2h_theme') || localStorage.getItem('loamy_theme');
+    if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+    const l = localStorage.getItem('the2h_lang') || localStorage.getItem('loamy_lang');
+    if (l === 'vi' || l === 'en') document.documentElement.lang = l;
+  } catch {}
+</script>
+<link rel="stylesheet" href="/css/login.css">
+</head>
+<body>
+<div class="auth-shell">
+  <!-- Left: Living Studio Editorial Stage -->
+  <aside class="studio-stage" aria-label="The 2H Editorial Lookbook">
+    <div class="stage-top">
+      <a href="/" class="brand-mark" aria-label="The 2H Storefront">
+        <span class="logo">The 2H</span>
+        <span class="stitch-dot" aria-hidden="true"></span>
+      </a>
+      <span class="stage-season" id="stageSeason">Planting Out, 2027</span>
+    </div>
+
+    <div class="stage-canvas-wrap">
+      <div class="stage-plinth" aria-hidden="true"></div>
+      <canvas id="lookCanvas" aria-label="Editorial lookbook figure"></canvas>
+    </div>
+
+    <div class="stage-foot">
+      <div class="look-meta">
+        <p class="look-label" id="lookLabel">Look 01</p>
+        <h2 class="look-name" id="lookName">Morning Watering</h2>
+        <p class="look-pieces" id="lookPieces">Chore Coat · Striped Shirt · Canvas Trouser</p>
+      </div>
+      <div class="look-nav">
+        <div class="look-ticks" id="lookTicks" role="tablist" aria-label="Featured looks"></div>
+        <div class="look-arrows">
+          <span class="look-counter" id="lookCounter">01 / 04</span>
+          <button type="button" class="icon-btn" id="lookPrev" aria-label="Previous look">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="lookNext" aria-label="Next look">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right: Quiet Member & Studio Auth Ledger -->
+  <main class="auth-pane">
+    <header class="pane-top">
+      <a href="/" class="back-link" id="backStoreLink">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        <span id="backStoreText">Storefront</span>
+      </a>
+      <div class="util-bar">
+        <button id="loginLangBtn" class="util-pill" type="button" aria-label="Switch language">VI</button>
+        <button id="loginThemeBtn" class="util-pill" type="button" aria-label="Toggle theme">
+          <span class="swatch" aria-hidden="true"></span>
+          <span id="loginThemeLabel">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="pane-body">
+      <div id="authRoot" class="auth-box">
+        <p class="loading-note">Loading…</p>
+      </div>
+    </div>
+
+    <footer class="pane-foot">
+      <span class="foot-copy" id="footCopy">The 2H Studio · 2H Orchard Row</span>
+      <nav class="foot-links" aria-label="Quick links">
+        <a href="/?open=track" id="footTrackLink">Track order</a>
+        <a href="/admin" id="footAdminLink">Admin</a>
+      </nav>
+    </footer>
+  </main>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/js/login.js"></script>
+</body>
+</html>

@@ -65,6 +65,12 @@ def serve_storefront():
     return FileResponse(FRONTEND_DIR / "index.html")
 
 
+@app.get("/login")
+@app.get("/register")
+def serve_login():
+    return FileResponse(FRONTEND_DIR / "login.html")
+
+
 @app.get("/admin")
 def serve_admin():
     return FileResponse(FRONTEND_DIR / "admin.html")

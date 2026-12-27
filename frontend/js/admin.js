@@ -70,7 +70,8 @@ async function loadAll() {
   state.user = meRes.user;
   if (!state.user || state.user.role !== 'admin') {
     logoutBtn.hidden = true;
-    return renderLogin();
+    window.location.replace('/login?next=/admin&mode=admin');
+    return;
   }
   logoutBtn.hidden = false;
   const [ov, ord, prod, prm, cust, rev, sub] = await Promise.all([

@@ -34,7 +34,6 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
 
   let isOpen = false;
   let activeView = 'tote';
-  let authMode = 'login';
   let editingProfile = false;
   let state = {
     cart: null,
@@ -50,6 +49,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     const tabMap = { tote: t('dTabTote'), track: t('dTabTrack'), account: t('dTabAccount') };
     tabsEl.querySelectorAll('button').forEach((b) => {
       if (tabMap[b.dataset.tab]) b.textContent = tabMap[b.dataset.tab];
+      if (b.dataset.tab === 'account') b.hidden = !state.user;
     });
     syncNavUser();
   }
@@ -60,7 +60,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
       const first = (state.user.full_name || t('navAccount')).split(' ')[0];
       accountBtn.textContent = state.user.role === 'admin' ? `${first} (${t('navAdmin')})` : first;
     } else {
-      accountBtn.textContent = t('navAccount');
+      accountBtn.textContent = t('navSignIn');
     }
   }
 
@@ -68,7 +68,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     try {
       const res = await api.me();
       state.user = res.user;
-      syncNavUser();
+      syncChromeLang();
       if (state.user) {
         const oRes = await api.getMyOrders();
         state.myOrders = oRes.orders || [];
@@ -78,7 +78,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     } catch {
       state.user = null;
       state.myOrders = [];
-      syncNavUser();
+      syncChromeLang();
     }
   }
 
@@ -98,6 +98,11 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
   }
 
   function open(view = 'tote') {
+    // Dedicated standalone /login page whenever a guest clicks Sign In / Account
+    if (view === 'account' && !state.user) {
+      window.location.href = '/login';
+      return;
+    }
     activeView = view;
     isOpen = true;
     syncChromeLang();
@@ -109,7 +114,13 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     if (view === 'tote' || view === 'checkout') {
       refreshCart().then(() => isOpen && render());
     } else if (view === 'account') {
-      refreshUser().then(() => isOpen && render());
+      refreshUser().then(() => {
+        if (!state.user) {
+          window.location.href = '/login';
+          return;
+        }
+        if (isOpen) render();
+      });
     }
   }
 
@@ -524,87 +535,11 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
   }
 
   function renderAccount() {
-    setHeader(t('dKickerAccount'), state.user ? state.user.full_name : t('dTitleAccount'), 'account');
-
     if (!state.user) {
-      bodyEl.innerHTML = `
-        <div class="auth-switch">
-          <button type="button" class="cap ${authMode === 'login' ? 'on' : ''}" data-m="login">${esc(t('dSignIn'))}</button>
-          <button type="button" class="cap ${authMode === 'register' ? 'on' : ''}" data-m="register">${esc(t('dCreateAcc'))}</button>
-        </div>
-        <div id="authErr"></div>
-        ${
-          authMode === 'login'
-            ? `
-          <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
-            <div class="field"><label for="liEmail">${esc(t('dEmail'))}</label><input id="liEmail" name="email" type="email" required placeholder="you@example.com" autocomplete="email"></div>
-            <div class="field"><label for="liPass">${esc(t('dPassword'))}</label><input id="liPass" name="password" type="password" required placeholder="••••••••" autocomplete="current-password"></div>
-            <button type="submit" class="btn d-btn">${esc(t('dSignIn'))}</button>
-          </form>
-        `
-            : `
-          <form id="regForm" style="display:flex;flex-direction:column;gap:12px">
-            <div class="field"><label for="rgName">${esc(t('dFullName'))}</label><input id="rgName" name="full_name" required placeholder="Your Name"></div>
-            <div class="field"><label for="rgEmail">${esc(t('dEmail'))}</label><input id="rgEmail" name="email" type="email" required placeholder="you@example.com"></div>
-            <div class="field"><label for="rgPass">${esc(t('dPassMin'))}</label><input id="rgPass" name="password" type="password" minlength="6" required></div>
-            <div class="grid-2">
-              <div class="field"><label for="rgPhone">${esc(t('dPhone'))}</label><input id="rgPhone" name="phone" placeholder="+44..."></div>
-              <div class="field"><label for="rgCity">${esc(t('dCity'))}</label><input id="rgCity" name="city" placeholder="City"></div>
-            </div>
-            <button type="submit" class="btn d-btn">${esc(t('dCreateAcc'))}</button>
-          </form>
-        `
-        }
-      `;
-
-      bodyEl.querySelectorAll('.auth-switch button').forEach((b) => {
-        b.onclick = () => {
-          authMode = b.dataset.m;
-          renderAccount();
-        };
-      });
-
-      const loginForm = bodyEl.querySelector('#loginForm');
-      if (loginForm) {
-        loginForm.onsubmit = async (e) => {
-          e.preventDefault();
-          const fd = new FormData(e.target);
-          try {
-            await api.login(fd.get('email'), fd.get('password'));
-            await refreshUser();
-            await refreshCart();
-            toast?.(t('dSignIn'));
-            renderAccount();
-          } catch (err) {
-            bodyEl.querySelector('#authErr').innerHTML = `<div class="d-alert">${esc(err.message)}</div>`;
-          }
-        };
-      }
-
-      const regForm = bodyEl.querySelector('#regForm');
-      if (regForm) {
-        regForm.onsubmit = async (e) => {
-          e.preventDefault();
-          const fd = new FormData(e.target);
-          try {
-            await api.register({
-              full_name: fd.get('full_name'),
-              email: fd.get('email'),
-              password: fd.get('password'),
-              phone: fd.get('phone') || '',
-              city: fd.get('city') || '',
-            });
-            await refreshUser();
-            await refreshCart();
-            toast?.(t('dCreateAcc'));
-            renderAccount();
-          } catch (err) {
-            bodyEl.querySelector('#authErr').innerHTML = `<div class="d-alert">${esc(err.message)}</div>`;
-          }
-        };
-      }
+      window.location.href = '/login';
       return;
     }
+    setHeader(t('dKickerAccount'), state.user.full_name, 'account');
 
     const u = state.user;
     const statusLabels = t('admStatusLabels') || {};
@@ -702,8 +637,9 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
       await api.logout();
       editingProfile = false;
       await refreshUser();
+      syncChromeLang();
       toast?.(t('dSignOut'));
-      renderAccount();
+      close();
     };
 
     bodyEl.querySelectorAll('[data-track]').forEach((btn) => {
@@ -742,6 +678,7 @@ export function createDrawerController({ onCartChange, onOrderPlaced, paintThumb
     if (isOpen) render();
   });
 
+  // Ensure nav button reflects logged-in or logged-out state immediately
   syncChromeLang();
 
   return {

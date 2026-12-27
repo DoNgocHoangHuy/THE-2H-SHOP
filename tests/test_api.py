@@ -43,8 +43,8 @@ def test_health_security_headers_and_self_hosted_webp_assets(client: TestClient)
     assert res.headers["x-content-type-options"] == "nosniff"
     assert res.headers["x-frame-options"] == "SAMEORIGIN"
 
-    # Storefront & Admin HTML + JS must never leak hardcoded admin passwords
-    for page_path in ["/", "/admin", "/js/admin.js", "/js/drawers.js"]:
+    # Storefront, Login & Admin HTML + JS must never leak hardcoded admin passwords
+    for page_path in ["/", "/login", "/register", "/admin", "/css/login.css", "/js/login.js", "/js/admin.js", "/js/drawers.js"]:
         resp = client.get(page_path)
         assert resp.status_code == 200
         text = resp.text

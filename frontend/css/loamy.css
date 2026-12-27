@@ -301,8 +301,9 @@ nav{position:fixed;z-index:50;inset:0 0 auto 0;height:calc(74*var(--u));padding:
 .drawer-head h2{font-stretch:62%;font-weight:700;font-size:38px;line-height:.95;letter-spacing:-.025em}
 .drawer-close{padding:.3em 0;border-bottom:1.5px solid var(--ink)}
 .drawer-close:hover{color:var(--accent);border-color:var(--accent)}
-.drawer-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--hair)}
-.drawer-tabs button{padding:11px 8px;border-right:1px solid var(--hair-soft);transition:background .2s,color .2s}
+.drawer-tabs{display:flex;border-bottom:1px solid var(--hair)}
+.drawer-tabs button{flex:1;padding:11px 8px;border-right:1px solid var(--hair-soft);transition:background .2s,color .2s}
+.drawer-tabs button[hidden]{display:none}
 .drawer-tabs button:last-child{border-right:0}
 .drawer-tabs button.active{background:var(--ink);color:var(--ink-inv)}
 .drawer-tabs button:hover:not(.active){background:var(--surface-subtle)}

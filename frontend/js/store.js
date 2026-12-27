@@ -1743,7 +1743,14 @@ async function boot() {
     D.fonts.load('700 40px Archivo').catch(() => {}),
     drawers.refreshCart(),
     drawers.refreshUser(),
-  ]).then(go);
+  ]).then(() => {
+    go();
+    const openParam = new URLSearchParams(window.location.search).get('open');
+    if (openParam === 'track' || openParam === 'tote') {
+      drawers.open(openParam);
+      history.replaceState(null, '', '/');
+    }
+  });
   setTimeout(go, 6000);
   D.fonts.ready.then(() => {
     if (open === null && !mv) fillRack(cur(), 0);
