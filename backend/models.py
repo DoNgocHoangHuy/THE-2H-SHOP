@@ -60,6 +60,30 @@ class UpdateProfileRequest(BaseModel):
     country: str = Field(default="United Kingdom", max_length=80)
 
 
+class AdminProfileUpdateRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=3, max_length=120)
+    phone: str = Field(default="", max_length=40)
+    address: str = Field(default="", max_length=240)
+    city: str = Field(default="", max_length=80)
+    postal_code: str = Field(default="", max_length=24)
+    country: str = Field(default="United Kingdom", max_length=80)
+
+
+class AdminPasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=100)
+    new_password: str = Field(..., min_length=8, max_length=100)
+    confirm_password: str = Field(..., min_length=8, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_passwords(self) -> "AdminPasswordChangeRequest":
+        if self.new_password != self.confirm_password:
+            raise ValueError("New password and confirmation do not match.")
+        if self.new_password == self.current_password:
+            raise ValueError("New password must be different from your current password.")
+        return self
+
+
 class AdminVariantInput(BaseModel):
     size_label: str = Field(..., min_length=1, max_length=16)
     stock: int = Field(default=10, ge=0, le=9999)

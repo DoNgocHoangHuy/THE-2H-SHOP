@@ -754,3 +754,79 @@ def test_frontend_xss_escaping_present(client: TestClient):
     assert "$('#pCopy').innerHTML = escWithBr(g.t);" in store_js
     assert "${esc(gLoc.n)}" in store_js
     assert "${esc(gLoc.s)}" in store_js
+
+
+def test_admin_profile_update_and_password_change(client: TestClient):
+    """Admin can edit name, login email, contact info, change password, and revoke other sessions securely."""
+    # Unauthenticated blocked (403)
+    assert client.patch("/api/auth/admin/me", json={"full_name": "Hack", "email": "h@x.com"}).status_code == 403
+    assert client.post(
+        "/api/auth/admin/password",
+        json={"current_password": "a", "new_password": "NewPassword!99", "confirm_password": "NewPassword!99"},
+    ).status_code == 403
+
+    # Sign in as admin in two separate browsers/sessions
+    assert client.post("/api/auth/admin/login", json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}).status_code == 200
+    with TestClient(app) as second_browser:
+        assert second_browser.post("/api/auth/admin/login", json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}).status_code == 200
+        assert client.get("/api/auth/admin/me").json()["user"]["active_sessions"] == 2
+
+        # Duplicate email owned by customer -> 409
+        dup = client.patch(
+            "/api/auth/admin/me",
+            json={"full_name": "Huy Admin", "email": "gardener@the2h.shop"},
+        )
+        assert dup.status_code == 409
+
+        # Update name, email, phone, city -> succeeds & persists
+        upd = client.patch(
+            "/api/auth/admin/me",
+            json={
+                "full_name": "Huy Studio Admin",
+                "email": "huy.admin@the2h.shop",
+                "phone": "+84 905 123 456",
+                "address": "84 Nguyen Phong Sac",
+                "city": "Da Nang",
+                "postal_code": "550000",
+                "country": "Vietnam",
+            },
+        )
+        assert upd.status_code == 200
+        u = upd.json()["user"]
+        assert u["full_name"] == "Huy Studio Admin"
+        assert u["email"] == "huy.admin@the2h.shop"
+        assert u["city"] == "Da Nang"
+
+        # Mismatched confirmation -> 422; wrong current password -> 400
+        assert client.post(
+            "/api/auth/admin/password",
+            json={"current_password": TEST_ADMIN_PASSWORD, "new_password": "NewStrong!2028", "confirm_password": "Different!2028"},
+        ).status_code == 422
+        assert client.post(
+            "/api/auth/admin/password",
+            json={"current_password": "wrong-current", "new_password": "NewStrong!2028", "confirm_password": "NewStrong!2028"},
+        ).status_code == 400
+
+        # Valid password change succeeds & revokes the second browser's admin session
+        chg = client.post(
+            "/api/auth/admin/password",
+            json={"current_password": TEST_ADMIN_PASSWORD, "new_password": "NewStrong!2028", "confirm_password": "NewStrong!2028"},
+        )
+        assert chg.status_code == 200
+        assert chg.json()["revoked_other_sessions"] == 1
+        assert second_browser.get("/api/auth/admin/me").json()["user"] is None
+        assert client.get("/api/auth/admin/me").json()["user"]["active_sessions"] == 1
+
+        # Old password rejected, new email + new password logs in cleanly
+        assert second_browser.post(
+            "/api/auth/admin/login",
+            json={"email": "huy.admin@the2h.shop", "password": TEST_ADMIN_PASSWORD},
+        ).status_code == 401
+        assert second_browser.post(
+            "/api/auth/admin/login",
+            json={"email": "huy.admin@the2h.shop", "password": "NewStrong!2028"},
+        ).status_code == 200
+        # Revoke other sessions works explicitly
+        rev = client.post("/api/auth/admin/sessions/revoke-others")
+        assert rev.status_code == 200 and rev.json()["revoked"] == 1
+        assert second_browser.get("/api/auth/admin/me").json()["user"] is None

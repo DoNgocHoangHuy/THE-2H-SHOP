@@ -97,6 +97,18 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   adminLogout: () => request('/api/auth/admin/logout', { method: 'POST' }),
+  adminUpdateProfile: (payload) =>
+    request('/api/auth/admin/me', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  adminChangePassword: (payload) =>
+    request('/api/auth/admin/password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminRevokeOtherSessions: () =>
+    request('/api/auth/admin/sessions/revoke-others', { method: 'POST' }),
 
   // Reviews & Newsletter
   getReviews: (productId = null) =>

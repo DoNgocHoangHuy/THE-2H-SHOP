@@ -4,7 +4,13 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from backend.database import db_session, utc_now
-from backend.models import LoginRequest, RegisterRequest, UpdateProfileRequest
+from backend.models import (
+    AdminPasswordChangeRequest,
+    AdminProfileUpdateRequest,
+    LoginRequest,
+    RegisterRequest,
+    UpdateProfileRequest,
+)
 from backend.security import (
     ADMIN_SESSION_COOKIE,
     clear_user_session,
@@ -13,6 +19,7 @@ from backend.security import (
     get_current_admin,
     get_current_user,
     hash_password,
+    require_admin,
     require_user,
     verify_password,
 )
@@ -109,7 +116,93 @@ def logout(request: Request, response: Response):
 
 @router.get("/admin/me")
 def admin_me(request: Request):
-    return {"user": get_current_admin(request)}
+    admin = get_current_admin(request)
+    if not admin:
+        return {"user": None}
+    with db_session() as conn:
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires_at >= ?",
+            (admin["id"], utc_now()),
+        ).fetchone()[0]
+    return {"user": {**admin, "active_sessions": int(cnt)}}
+
+
+@router.patch("/admin/me")
+def admin_update_profile(payload: AdminProfileUpdateRequest, request: Request):
+    admin = require_admin(request)
+    new_email = payload.email.strip().lower()
+    if "@" not in new_email or "." not in new_email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+
+    with db_session() as conn:
+        conflict = conn.execute(
+            "SELECT id FROM users WHERE email = ? AND id != ?",
+            (new_email, admin["id"]),
+        ).fetchone()
+        if conflict:
+            raise HTTPException(status_code=409, detail="This email is already in use by another account.")
+
+        conn.execute(
+            """
+            UPDATE users
+            SET full_name = ?, email = ?, phone = ?, address = ?, city = ?, postal_code = ?, country = ?
+            WHERE id = ?
+            """,
+            (
+                payload.full_name.strip(),
+                new_email,
+                payload.phone.strip(),
+                payload.address.strip(),
+                payload.city.strip(),
+                payload.postal_code.strip(),
+                payload.country.strip() or "United Kingdom",
+                admin["id"],
+            ),
+        )
+        row = conn.execute(
+            "SELECT id, email, full_name, phone, address, city, postal_code, country, role, email_verified, created_at FROM users WHERE id = ?",
+            (admin["id"],),
+        ).fetchone()
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires_at >= ?",
+            (admin["id"], utc_now()),
+        ).fetchone()[0]
+    return {"user": {**dict(row), "active_sessions": int(cnt)}}
+
+
+@router.post("/admin/password")
+def admin_change_password(payload: AdminPasswordChangeRequest, request: Request):
+    admin = require_admin(request)
+    enforce_rate_limit(request, "admin_pw_change", limit=5, window_seconds=900)
+    current_token = request.cookies.get(ADMIN_SESSION_COOKIE) or ""
+
+    with db_session() as conn:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (admin["id"],)).fetchone()
+        if not row or not verify_password(payload.current_password, row["password_hash"]):
+            raise HTTPException(status_code=400, detail="Current password is incorrect.")
+
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (hash_password(payload.new_password), admin["id"]),
+        )
+        revoked = conn.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND token != ?",
+            (admin["id"], current_token),
+        ).rowcount
+
+    return {"ok": True, "revoked_other_sessions": int(revoked)}
+
+
+@router.post("/admin/sessions/revoke-others")
+def admin_revoke_other_sessions(request: Request):
+    admin = require_admin(request)
+    current_token = request.cookies.get(ADMIN_SESSION_COOKIE) or ""
+    with db_session() as conn:
+        revoked = conn.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND token != ?",
+            (admin["id"], current_token),
+        ).rowcount
+    return {"ok": True, "revoked": int(revoked)}
 
 
 @router.post("/admin/login")

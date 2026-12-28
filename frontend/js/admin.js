@@ -1,5 +1,5 @@
 /** The 2H Studio Ledger SPA (Sidebar Shell + Dark/Light + EN/VI + Full CRUD & Analytics) */
-import { api } from './api.js?v=5';
+import { api } from './api.js?v=6';
 import {
   computeCustomHangLayout,
   drawHangerOnCanvas,
@@ -7,8 +7,8 @@ import {
   HANGER_SHEET_URL,
   hangerMiniIcon,
   resolveHangerStyle,
-} from './hanger.js?v=5';
-import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=5';
+} from './hanger.js?v=6';
+import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=6';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);
@@ -57,6 +57,9 @@ const ICO = {
   promos: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>`,
   customers: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
   community: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+  account: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/><path d="M8.5 16.5c.8-1.4 2.1-2 3.5-2s2.7.6 3.5 2"/></svg>`,
+  eye: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  eyeOff: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`,
   search: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
   refresh: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>`,
   download: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>`,
@@ -132,6 +135,7 @@ function renderSidebarNav() {
     { key: 'promos', icon: ICO.promos, label: t('admTabPromos'), count: state.promos.length },
     { key: 'customers', icon: ICO.customers, label: t('admTabCustomers'), count: state.customers.length },
     { key: 'community', icon: ICO.community, label: t('admTabCommunity'), count: state.reviews.length + state.subscribers.length },
+    { key: 'account', icon: ICO.account, label: t('admTabAccount'), count: null },
   ];
 
   sideNav.innerHTML = items
@@ -140,7 +144,7 @@ function renderSidebarNav() {
       <button type="button" role="tab" class="nav-item ${state.tab === it.key ? 'on' : ''}" data-tab="${it.key}" aria-selected="${state.tab === it.key}">
         ${it.icon}
         <span class="nav-text">${esc(it.label)}</span>
-        <span class="nav-cnt">${it.count}</span>
+        ${it.count !== null ? `<span class="nav-cnt">${it.count}</span>` : ''}
       </button>
     `
     )
@@ -900,6 +904,134 @@ function renderCommunityTab() {
   `;
 }
 
+/* ---------- Account & Security Tab ---------- */
+function renderAccountTab() {
+  const u = state.user || {};
+  const roleLabels = t('admRoleLabels') || {};
+  const sessions = Number(u.active_sessions || 1);
+
+  return `
+    <div class="account-grid">
+      <div class="settings-card">
+        <div class="settings-head">
+          <div class="profile-banner">
+            <span class="profile-av-lg">${esc(initials(u.full_name))}</span>
+            <div>
+              <h2 class="settings-title">${esc(t('admProfileTitle'))}</h2>
+              <p class="settings-sub">${esc(t('admProfileSub'))}</p>
+            </div>
+          </div>
+          <span class="badge red">${esc(roleLabels[u.role] || 'Admin')}</span>
+        </div>
+
+        <div id="admProfileErr"></div>
+
+        <form id="adminProfileForm" class="settings-form">
+          <div class="form-row-2">
+            <div class="field">
+              <label for="admProfName">${esc(t('dFullName'))}</label>
+              <input id="admProfName" name="full_name" required minlength="2" value="${esc(u.full_name || '')}">
+            </div>
+            <div class="field">
+              <label for="admProfEmail">${esc(t('dEmail'))}</label>
+              <input id="admProfEmail" name="email" type="email" required value="${esc(u.email || '')}">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="admProfPhone">${esc(t('dPhone'))}</label>
+              <input id="admProfPhone" name="phone" value="${esc(u.phone || '')}" placeholder="+84 ...">
+            </div>
+            <div class="field">
+              <label for="admProfCountry">${esc(t('dCountry'))}</label>
+              <input id="admProfCountry" name="country" value="${esc(u.country || 'United Kingdom')}">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="admProfAddr">${esc(t('dAddress'))}</label>
+            <input id="admProfAddr" name="address" value="${esc(u.address || '')}">
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="admProfCity">${esc(t('dCity'))}</label>
+              <input id="admProfCity" name="city" value="${esc(u.city || '')}">
+            </div>
+            <div class="field">
+              <label for="admProfPost">${esc(t('dPost'))}</label>
+              <input id="admProfPost" name="postal_code" value="${esc(u.postal_code || '')}">
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:4px">
+            <span class="cell-meta">${esc(t('admMemberSince'))}: ${esc((u.created_at || '').slice(0, 10))}</span>
+            <button type="submit" class="btn" id="admSaveProfileBtn">${esc(t('admSaveProfile'))}</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="account-col">
+        <div class="settings-card">
+          <div class="settings-head">
+            <div>
+              <h2 class="settings-title">${esc(t('admSecurityTitle'))}</h2>
+              <p class="settings-sub">${esc(t('admSecuritySub'))}</p>
+            </div>
+          </div>
+
+          <div id="admPwErr"></div>
+
+          <form id="adminPasswordForm" class="settings-form">
+            <div class="field">
+              <label for="admCurPw">${esc(t('admCurPass'))}</label>
+              <div class="pw-wrap">
+                <input id="admCurPw" name="current_password" type="password" required autocomplete="current-password" placeholder="••••••••">
+                <button type="button" class="pw-eye" data-pw-target="admCurPw" aria-label="Toggle visibility">${ICO.eye}</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="admNewPw">${esc(t('admNewPass'))}</label>
+              <div class="pw-wrap">
+                <input id="admNewPw" name="new_password" type="password" required minlength="8" autocomplete="new-password" placeholder="••••••••">
+                <button type="button" class="pw-eye" data-pw-target="admNewPw" aria-label="Toggle visibility">${ICO.eye}</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="admConfPw">${esc(t('admConfirmPass'))}</label>
+              <div class="pw-wrap">
+                <input id="admConfPw" name="confirm_password" type="password" required minlength="8" autocomplete="new-password" placeholder="••••••••">
+                <button type="button" class="pw-eye" data-pw-target="admConfPw" aria-label="Toggle visibility">${ICO.eye}</button>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;padding-top:4px">
+              <button type="submit" class="btn" id="admChangePwBtn">${esc(t('admChangePassBtn'))}</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-head">
+            <div>
+              <h2 class="settings-title">${esc(t('admSessionsTitle'))}</h2>
+              <p class="settings-sub">${esc(t('admSessionsSub'))}</p>
+            </div>
+          </div>
+
+          <div class="session-row">
+            <span class="session-count">${esc(t('admSessionsCount', sessions))}</span>
+            <button type="button" class="btn line sm" id="revokeSessionsBtn">${esc(t('admRevokeOthers'))}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 /* ---------- Workspace Shell & Smooth Tab Rendering ---------- */
 function renderDashboard() {
   const ov = state.overview;
@@ -962,6 +1094,8 @@ function renderTabSection() {
       ? renderPromosTab()
       : state.tab === 'customers'
       ? renderCustomersTab()
+      : state.tab === 'account'
+      ? renderAccountTab()
       : renderCommunityTab();
 
   bindTabEvents(container);
@@ -1324,9 +1458,103 @@ function bindTabEvents(scope) {
       }
     };
   });
+
+  // Account & Security tab bindings
+  const profileForm = scope.querySelector('#adminProfileForm');
+  if (profileForm) {
+    profileForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const errBox = scope.querySelector('#admProfileErr');
+      const btn = scope.querySelector('#admSaveProfileBtn');
+      errBox.innerHTML = '';
+      btn.disabled = true;
+      const fd = new FormData(profileForm);
+      try {
+        const res = await api.adminUpdateProfile({
+          full_name: String(fd.get('full_name') || '').trim(),
+          email: String(fd.get('email') || '').trim(),
+          phone: String(fd.get('phone') || '').trim(),
+          address: String(fd.get('address') || '').trim(),
+          city: String(fd.get('city') || '').trim(),
+          postal_code: String(fd.get('postal_code') || '').trim(),
+          country: String(fd.get('country') || 'United Kingdom').trim(),
+        });
+        state.user = res.user;
+        syncChrome();
+        toast(t('admProfileSaved'));
+        await loadAll();
+      } catch (err) {
+        errBox.innerHTML = `<div class="alert">${esc(err.message)}</div>`;
+        btn.disabled = false;
+      }
+    };
+  }
+
+  scope.querySelectorAll('.pw-eye').forEach((btn) => {
+    btn.onclick = () => {
+      const inp = scope.querySelector(`#${btn.dataset.pwTarget}`);
+      if (!inp) return;
+      const showing = inp.type === 'text';
+      inp.type = showing ? 'password' : 'text';
+      btn.innerHTML = showing ? ICO.eye : ICO.eyeOff;
+    };
+  });
+
+  const pwForm = scope.querySelector('#adminPasswordForm');
+  if (pwForm) {
+    pwForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const errBox = scope.querySelector('#admPwErr');
+      const btn = scope.querySelector('#admChangePwBtn');
+      errBox.innerHTML = '';
+      const fd = new FormData(pwForm);
+      const current_password = String(fd.get('current_password') || '');
+      const new_password = String(fd.get('new_password') || '');
+      const confirm_password = String(fd.get('confirm_password') || '');
+      if (new_password !== confirm_password) {
+        errBox.innerHTML = `<div class="alert">${esc(t('admPassMismatch'))}</div>`;
+        return;
+      }
+      btn.disabled = true;
+      try {
+        await api.adminChangePassword({ current_password, new_password, confirm_password });
+        pwForm.reset();
+        toast(t('admPassChanged'));
+        await loadAll();
+      } catch (err) {
+        errBox.innerHTML = `<div class="alert">${esc(err.message)}</div>`;
+        btn.disabled = false;
+      }
+    };
+  }
+
+  const revokeBtn = scope.querySelector('#revokeSessionsBtn');
+  if (revokeBtn) {
+    revokeBtn.onclick = async () => {
+      try {
+        const res = await api.adminRevokeOtherSessions();
+        toast(t('admRevokedDone', res.revoked || 0));
+        await loadAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+  }
 }
 
-logoutBtn.onclick = async () => {
+const adminUserCard = $('#adminUserCard');
+if (adminUserCard) {
+  adminUserCard.onclick = (e) => {
+    if (e.target.closest('#adminLogoutBtn')) return;
+    state.tab = 'account';
+    closeMobileNav();
+    renderSidebarNav();
+    renderTabSection();
+  };
+}
+
+logoutBtn.onclick = async (e) => {
+  e.stopPropagation();
   await api.adminLogout();
   toast(t('dSignOut'));
   window.location.replace('/admin/login');
