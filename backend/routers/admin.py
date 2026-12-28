@@ -251,15 +251,15 @@ def admin_create_product(payload: AdminProductCreateRequest):
                 id, slug, name, category, price_eur, material_html, short_desc,
                 long_desc_html, composition, rail_height, is_tall, front_box_json,
                 back_box_json, clip_json, bunch_box_json, default_size_idx,
-                custom_front_image, custom_back_image, active, sort_order
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+                custom_front_image, custom_back_image, hanger_style, active, sort_order
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
             """,
             (
                 next_id, slug, name, category, payload.price_eur, material_html, short_desc,
                 long_desc_html, composition, rail_height, is_tall,
                 json.dumps(tmpl["front_box"]), json.dumps(tmpl["back_box"]),
                 json.dumps(tmpl["clip"]), json.dumps(tmpl["bunch_box"]),
-                custom_front, custom_back, 1 if payload.active else 0, next_sort,
+                custom_front, custom_back, payload.hanger_style, 1 if payload.active else 0, next_sort,
             ),
         )
         for s_idx, (sz, stk) in enumerate(clean_variants):
@@ -303,6 +303,8 @@ def admin_update_product(product_id: int, payload: AdminProductUpdateRequest):
             updates["rail_height"] = payload.rail_height
         if payload.is_tall is not None:
             updates["is_tall"] = 1 if payload.is_tall else 0
+        if payload.hanger_style is not None:
+            updates["hanger_style"] = payload.hanger_style
         if payload.active is not None:
             updates["active"] = 1 if payload.active else 0
 

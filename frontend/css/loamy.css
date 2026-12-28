@@ -117,9 +117,16 @@ nav{position:fixed;z-index:50;inset:0 0 auto 0;height:calc(74*var(--u));padding:
 .fadeable{will-change:opacity}
 .slot{position:absolute;transform-origin:50% 0;will-change:transform;touch-action:pan-y;display:block}
 .slot .sp,.slot .hg{position:absolute;left:0;top:0;pointer-events:none}
-.slot .gs{position:absolute;inset:0;pointer-events:none}
-.hg{visibility:hidden}
+.slot .gs{position:absolute;inset:0;pointer-events:none;z-index:1}
+.hg{visibility:hidden;z-index:0}
+.hg.hg-visible{visibility:visible}
+.hg.hg-front{z-index:2}
 .empty .hg{visibility:visible}.empty .gs{visibility:hidden}
+.hung-thumb{position:relative;display:inline-block;pointer-events:none}
+.hung-thumb .sp,.hung-thumb .hg{position:absolute;top:0;left:0;pointer-events:none}
+.hung-thumb .hg{visibility:visible;z-index:0}
+.hung-thumb .hg.hg-front{z-index:2}
+.hung-thumb .gt{position:absolute;left:0;z-index:1}
 #piece{position:absolute;right:var(--m);top:calc(174*var(--u));width:calc(404*var(--u));visibility:hidden;opacity:0;cursor:default}
 #piece h2{font-stretch:62%;font-weight:700;font-size:calc(50*var(--u));letter-spacing:-.025em;line-height:1;margin:calc(12*var(--u)) 0 calc(18*var(--u));white-space:nowrap}
 .price{font-weight:700;font-size:max(14px,calc(20*var(--u)))}

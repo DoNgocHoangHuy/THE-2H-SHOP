@@ -7,9 +7,10 @@
  * - Complete EN / VI bilingual localization
  * - Full Catalogue Grid, Craft & Size Guide, Live Reviews, and Newsletter Footer
  */
-import { api } from './api.js';
-import { createDrawerController } from './drawers.js?v=4';
-import { getLang, localizeProduct, t, toggleLang } from './i18n.js?v=4';
+import { api } from './api.js?v=5';
+import { createDrawerController } from './drawers.js?v=5';
+import { computeCustomHangLayout, createBrassHangerCanvas, resolveHangerStyle } from './hanger.js?v=5';
+import { getLang, localizeProduct, t, toggleLang } from './i18n.js?v=5';
 import { createEditorialSections } from './sections.js';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
@@ -72,6 +73,7 @@ async function boot() {
     bunch: p.bunch_box,
     customFront: Boolean(p.custom_front_url),
     customBack: Boolean(p.custom_back_url),
+    hangerStyle: p.hanger_style || 'auto',
   }));
 
   const idToIndex = new Map(G.map((g, idx) => [g.id, idx]));
@@ -286,18 +288,18 @@ async function boot() {
     const backModelSheets = [...new Set(ALL_L.filter((l) => l.b[0] !== l.f[0]).map((l) => l.b[0]))];
     const T = 352 * U;
     const S = C ? U * 0.78 : U;
-    const first = Promise.all(
-      frontGarmentSheets.map((k) => cut(k, G.filter((g) => g.f[0] === k).map((g) => [g.f, g.h * S]), true))
-    );
+    const first = Promise.all([
+      ...frontGarmentSheets.map((k) => cut(k, G.filter((g) => g.f[0] === k).map((g) => [g.f, g.h * S]), true)),
+      cut('to', [
+        [HANG, T * 0.6],
+        [CLIP, T * 0.4],
+      ], true),
+    ]);
     first
       .then(() =>
         Promise.all([
           ...frontModelSheets.map((k) => cut(k, lk(k))),
-          cut('to', [
-            [['to', ...TB], T],
-            [HANG, T * 0.6],
-            [CLIP, T * 0.4],
-          ]),
+          cut('to', [[['to', ...TB], T]]),
           cut('bu', BU.map((b) => [['bu', ...b], T * 0.5])),
           ...allGarmentSheets.map((k) => cut(k, by(k))),
           ...backModelSheets.map((k) => cut(k, lk(k))),
@@ -325,34 +327,123 @@ async function boot() {
   const HANG = ['to', 1092, 128, 1976, 660];
   const CLIP = ['to', 1124, 820, 1944, 1240];
 
+  function buildHangerNode(style, hgW, hgH) {
+    if (style === 'brass') return createBrassHangerCanvas(hgW, hgH, DPR);
+    const box = style === 'clip' ? CLIP : HANG;
+    const node = sprite(box, hgH);
+    node.classList.add('hg');
+    return node;
+  }
+
+  function buildHungThumb(g, heightPx, pad = 6) {
+    const isCustom = g.customFront;
+    const activeHg = resolveHangerStyle({ hangerStyle: g.hangerStyle, category: g.cat, isCustom });
+    if (!activeHg) {
+      const cv = sprite(g.f, heightPx, pad);
+      cv.style.margin = '0';
+      return cv;
+    }
+    const wrap = D.createElement('div');
+    wrap.className = 'hung-thumb';
+    if (isCustom) {
+      const imgAspect = (g.f[3] - g.f[1]) / Math.max(1, g.f[4] - g.f[2]);
+      const lay = computeCustomHangLayout(activeHg, heightPx, imgAspect);
+      const hgNode = buildHangerNode(activeHg, lay.hgW, lay.hgH);
+      const gt = sprite(g.f, lay.garmentH, pad);
+      gt.classList.add('gt');
+      gt.style.margin = '0';
+      gt.style.left = (lay.slotW - gt.w) / 2 - pad + 'px';
+      gt.style.top = lay.garmentTop - pad + 'px';
+      hgNode.classList.add('hg-visible');
+      if (lay.inFront) hgNode.classList.add('hg-front');
+      hgNode.style.left = (lay.slotW - hgNode.w) / 2 + 'px';
+      wrap.style.width = lay.slotW + 'px';
+      wrap.style.height = heightPx + 'px';
+      wrap.append(hgNode, gt);
+      return wrap;
+    }
+    // Built-in studio garment with explicitly chosen replacement hanger
+    const gt = sprite(g.f, heightPx, pad);
+    gt.classList.add('gt');
+    gt.style.margin = '0';
+    gt.style.clipPath = noHanger(g);
+    const hgH = activeHg === 'clip' ? gt.w * 0.775 * 0.512 : heightPx * 0.3;
+    const hgW = activeHg === 'clip' ? hgH * (820 / 420) : activeHg === 'brass' ? hgH * 1.78 : hgH * (884 / 532);
+    const hgNode = buildHangerNode(activeHg, hgW, hgH);
+    hgNode.classList.add('hg-visible');
+    if (activeHg === 'clip') hgNode.classList.add('hg-front');
+    hgNode.style.left = (gt.w - hgNode.w) / 2 + 'px';
+    wrap.style.width = gt.w + 'px';
+    wrap.style.height = heightPx + 'px';
+    wrap.append(hgNode, gt);
+    return wrap;
+  }
+
   function slot(i, h, both) {
     const g = G[i];
     const loc = localizeProduct(g);
     const e = D.createElement('button');
     const sp = Math.round(20 * U);
-    const f = sprite(g.f, h, sp);
-    const bh = g.customFront || g.customBack ? h : (h * (g.b[4] - g.b[2])) / (g.f[4] - g.f[2]);
-    const b = both ? sprite(g.b, bh, sp) : Object.assign(D.createElement('i'), { w: f.w });
+    const isCustom = g.customFront || g.customBack;
+    const activeHg = resolveHangerStyle({ hangerStyle: g.hangerStyle, category: g.cat, isCustom });
+
+    let f, b, hg, slotW;
     const s = D.createElement('div');
-    const clip = g.c.length === 1;
-    const strap = Array.isArray(g.c[0]);
-    const hg = sprite(
-      clip ? CLIP : HANG,
-      clip ? f.w * (g.id === 5 ? 0.72 : 0.775) * 0.512 : strap ? f.w * 0.86 * 0.602 : h * 0.3
-    );
+    s.className = 'gs';
+
+    if (isCustom && activeHg) {
+      const imgAspect = (g.f[3] - g.f[1]) / Math.max(1, g.f[4] - g.f[2]);
+      const lay = computeCustomHangLayout(activeHg, h, imgAspect);
+      slotW = lay.slotW;
+      f = sprite(g.f, lay.garmentH, sp);
+      f.style.left = (slotW - f.w) / 2 + 'px';
+      f.style.top = lay.garmentTop + 'px';
+      const bAspect = (g.b[3] - g.b[1]) / Math.max(1, g.b[4] - g.b[2]);
+      b = both ? sprite(g.b, lay.garmentH, sp) : Object.assign(D.createElement('i'), { w: lay.garmentH * bAspect });
+      b.style.left = (slotW - b.w) / 2 + 'px';
+      b.style.top = lay.garmentTop + 'px';
+      b.style.opacity = 0;
+
+      hg = buildHangerNode(activeHg, lay.hgW, lay.hgH);
+      hg.classList.add('hg-visible');
+      if (lay.inFront) hg.classList.add('hg-front');
+      hg.style.left = (slotW - hg.w) / 2 + 'px';
+    } else {
+      f = sprite(g.f, h, sp);
+      const bh = isCustom ? h : (h * (g.b[4] - g.b[2])) / (g.f[4] - g.f[2]);
+      b = both ? sprite(g.b, bh, sp) : Object.assign(D.createElement('i'), { w: f.w });
+      slotW = f.w;
+      const clip = g.c.length === 1;
+      const strap = Array.isArray(g.c[0]);
+      const hgStyle = activeHg || (clip ? 'clip' : 'wood');
+      const hgH =
+        hgStyle === 'clip'
+          ? f.w * (g.id === 5 ? 0.72 : 0.775) * 0.512
+          : strap
+          ? f.w * 0.86 * 0.602
+          : h * 0.3;
+      const hgW = hgStyle === 'clip' ? hgH * (820 / 420) : hgStyle === 'brass' ? hgH * 1.78 : hgH * (884 / 532);
+      hg = buildHangerNode(hgStyle, hgW, hgH);
+      hg.style.left = (slotW - hg.w) / 2 + 'px';
+      if (!isCustom && activeHg) {
+        // Explicit hanger override on built-in studio cutout: hide original baked hanger and show chosen one
+        f.style.clipPath = noHanger(g);
+        if (both) b.style.clipPath = noHanger(g);
+        hg.classList.add('hg-visible');
+        if (activeHg === 'clip') hg.classList.add('hg-front');
+      }
+      b.style.left = (slotW - b.w) / 2 + 'px';
+      b.style.opacity = 0;
+    }
+
     e.className = 'slot';
     e.type = 'button';
     e.setAttribute('aria-label', loc.n);
-    s.className = 'gs';
-    hg.classList.add('hg');
-    hg.style.left = (f.w - hg.w) / 2 + 'px';
-    b.style.left = (f.w - b.w) / 2 + 'px';
-    b.style.opacity = 0;
     s.append(f, b);
     e.append(hg, s);
-    e.style.width = f.w + 'px';
+    e.style.width = slotW + 'px';
     e.style.height = h + 'px';
-    Object.assign(e, { i, w: f.w, h, fr: f, bk: b, gs: s, a: 0, v: 0, x: 0, y: 0, flip: 0 });
+    Object.assign(e, { i, w: slotW, h, fr: f, bk: b, gs: s, a: 0, v: 0, x: 0, y: 0, flip: 0 });
     return e;
   }
   const put = (e) => {
@@ -418,9 +509,7 @@ async function boot() {
     paintThumbById: (productId, hPx) => {
       const idx = idToIndex.get(productId);
       if (idx === undefined) return null;
-      const cv = sprite(G[idx].f, hPx, 2);
-      cv.style.margin = '0';
-      return cv;
+      return buildHungThumb(G[idx], hPx, 2);
     },
     toast: showToast,
   });
@@ -1414,9 +1503,7 @@ async function boot() {
     paintThumb: (idx, heightPx) => {
       const g = G[idx];
       if (!g) return null;
-      const c = sprite(g.f, heightPx, 6);
-      c.style.margin = '0';
-      return c;
+      return buildHungThumb(g, heightPx, 6);
     },
     onQuickAdd: async (idx) => {
       const g = G[idx];

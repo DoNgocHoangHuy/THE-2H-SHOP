@@ -78,6 +78,7 @@ class AdminProductCreateRequest(BaseModel):
     active: bool = True
     front_image_url: Optional[str] = Field(default=None, max_length=1000)
     back_image_url: Optional[str] = Field(default=None, max_length=1000)
+    hanger_style: str = Field(default="auto", pattern="^(auto|wood|clip|brass|none)$")
     variants: List[AdminVariantInput] = Field(..., min_length=1, max_length=12)
 
 
@@ -91,6 +92,7 @@ class AdminProductUpdateRequest(BaseModel):
     composition: Optional[str] = Field(default=None, min_length=1, max_length=120)
     rail_height: Optional[int] = Field(default=None, ge=180, le=430)
     is_tall: Optional[bool] = None
+    hanger_style: Optional[str] = Field(default=None, pattern="^(auto|wood|clip|brass|none)$")
     active: Optional[bool] = None
 
 

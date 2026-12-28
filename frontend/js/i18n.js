@@ -598,6 +598,16 @@ const DICT = {
     admSizeDeleted: 'Size removed',
     admEditDetails: 'Edit Full Details',
     admHideDetails: 'Hide Details',
+    admHangerLabel: 'Rail Hanger Style',
+    admHangerAutoHint: 'Auto-hangs uploaded photos by category',
+    admHangerSaved: 'Hanger style updated',
+    admHangerOpts: {
+      auto: 'Auto',
+      wood: 'Wood Coat',
+      clip: 'Clip Bar',
+      brass: 'Brass Wire',
+      none: 'None',
+    },
 
     // Dedicated Login / Register Page
     navSignIn: 'Sign In',
@@ -968,6 +978,16 @@ const DICT = {
     admSizeDeleted: 'Đã xoá kích cỡ',
     admEditDetails: 'Sửa Chi Tiết',
     admHideDetails: 'Thu Gọn',
+    admHangerLabel: 'Kiểu móc treo lên giá',
+    admHangerAutoHint: 'Tự động gắn móc theo loại đồ khi tải ảnh lên',
+    admHangerSaved: 'Đã đổi kiểu móc treo',
+    admHangerOpts: {
+      auto: 'Tự động',
+      wood: 'Móc gỗ',
+      clip: 'Móc kẹp',
+      brass: 'Móc đồng',
+      none: 'Không móc',
+    },
 
     // Dedicated Login / Register Page
     navSignIn: 'Đăng Nhập',

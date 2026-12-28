@@ -680,6 +680,7 @@ def init_db() -> None:
                 default_size_idx INTEGER NOT NULL DEFAULT 0,
                 custom_front_image TEXT DEFAULT NULL,
                 custom_back_image TEXT DEFAULT NULL,
+                hanger_style TEXT NOT NULL DEFAULT 'auto',
                 active INTEGER NOT NULL DEFAULT 1,
                 sort_order INTEGER NOT NULL DEFAULT 0
             );
@@ -789,6 +790,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE products ADD COLUMN custom_front_image TEXT DEFAULT NULL")
         if "custom_back_image" not in prod_cols:
             conn.execute("ALTER TABLE products ADD COLUMN custom_back_image TEXT DEFAULT NULL")
+        if "hanger_style" not in prod_cols:
+            conn.execute("ALTER TABLE products ADD COLUMN hanger_style TEXT NOT NULL DEFAULT 'auto'")
         user_cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
         if "email_verified" not in user_cols:
             conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")

@@ -67,6 +67,7 @@ def _serialize_product(row, variants, rating_info=None, dynamic_sheets: dict | N
         "default_back_box": default_back,
         "custom_front_url": custom_front["url"] if custom_front else None,
         "custom_back_url": custom_back["url"] if custom_back else None,
+        "hanger_style": (row["hanger_style"] if "hanger_style" in row_keys and row["hanger_style"] else "auto"),
         "clip": json.loads(row["clip_json"]),
         "bunch_box": json.loads(row["bunch_box_json"]),
         "default_size_idx": row["default_size_idx"],

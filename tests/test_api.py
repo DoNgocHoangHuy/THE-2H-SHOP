@@ -44,7 +44,7 @@ def test_health_security_headers_and_self_hosted_webp_assets(client: TestClient)
     assert res.headers["x-frame-options"] == "SAMEORIGIN"
 
     # Storefront, Login & Admin HTML + JS must never leak hardcoded admin passwords
-    for page_path in ["/", "/login", "/register", "/admin/login", "/admin", "/css/login.css", "/js/login.js", "/js/admin.js", "/js/drawers.js"]:
+    for page_path in ["/", "/login", "/register", "/admin/login", "/admin", "/css/login.css", "/js/login.js", "/js/admin.js", "/js/drawers.js", "/js/hanger.js"]:
         resp = client.get(page_path)
         assert resp.status_code == 200
         text = resp.text
@@ -590,14 +590,22 @@ def test_admin_crud_state_machine_promo_cap_and_csv_formula_safety(client: TestC
         },
     )
     assert cr.status_code == 200
+    assert cr.json()["product"]["hanger_style"] == "auto"
     new_pid = cr.json()["product"]["id"]
     assert len(client.get("/api/catalog").json()["products"]) == 33
 
+    # Update hanger_style across all supported options + reject invalid hanger style (422)
+    for hg in ("wood", "clip", "brass", "none", "auto"):
+        hg_res = client.patch(f"/api/admin/products/{new_pid}", json={"hanger_style": hg})
+        assert hg_res.status_code == 200 and hg_res.json()["product"]["hanger_style"] == hg
+    assert client.patch(f"/api/admin/products/{new_pid}", json={"hanger_style": "invalid_hanger"}).status_code == 422
+
     ed = client.patch(
         f"/api/admin/products/{new_pid}",
-        json={"name": "Greenhouse Linen Smock", "category": "Coats", "price_eur": 170},
+        json={"name": "Greenhouse Linen Smock", "category": "Coats", "price_eur": 170, "hanger_style": "brass"},
     )
     assert ed.status_code == 200 and ed.json()["product"]["price_eur"] == 170
+    assert ed.json()["product"]["hanger_style"] == "brass"
 
     av = client.post(f"/api/admin/products/{new_pid}/variants", json={"size_label": "XL", "stock": 4})
     assert av.status_code == 200

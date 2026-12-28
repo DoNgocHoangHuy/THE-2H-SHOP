@@ -1,6 +1,14 @@
 /** The 2H Studio Ledger SPA (Sidebar Shell + Dark/Light + EN/VI + Full CRUD & Analytics) */
-import { api } from './api.js?v=3';
-import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=3';
+import { api } from './api.js?v=5';
+import {
+  computeCustomHangLayout,
+  drawHangerOnCanvas,
+  HANGER_OPTIONS,
+  HANGER_SHEET_URL,
+  hangerMiniIcon,
+  resolveHangerStyle,
+} from './hanger.js?v=5';
+import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=5';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);
@@ -329,6 +337,18 @@ function loadSheetImg(url) {
 }
 
 function paintAdminSpritePreviews() {
+  const paintBar = (ctx, w, y) => {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,124,132,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(8, y);
+    ctx.lineTo(w - 8, y);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  // 1. Built-in studio sprites
   app.querySelectorAll('canvas.sprite-preview').forEach((cv) => {
     const key = cv.dataset.sheet;
     const x0 = Number(cv.dataset.x0);
@@ -359,6 +379,56 @@ function paintAdminSpritePreviews() {
       })
       .catch(() => {});
   });
+
+  // 2. Custom uploaded images — live composite with selected / auto hanger on rail bar
+  app.querySelectorAll('canvas.custom-hang-preview').forEach((cv) => {
+    const imgUrl = cv.dataset.url;
+    const activeHg = cv.dataset.hanger || '';
+    if (!imgUrl) return;
+    const jobs = [loadSheetImg(imgUrl)];
+    if (activeHg === 'wood' || activeHg === 'clip') jobs.push(loadSheetImg(HANGER_SHEET_URL));
+    Promise.all(jobs)
+      .then(([img, toteImg]) => {
+        const ctx = cv.getContext('2d');
+        const cw = cv.width;
+        const ch = cv.height;
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.imageSmoothingQuality = 'high';
+        const pad = 10;
+        const availH = ch - pad * 2;
+        const availW = cw - pad * 2;
+        const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+
+        if (!activeHg) {
+          const scale = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
+          const dw = img.naturalWidth * scale;
+          const dh = img.naturalHeight * scale;
+          ctx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+          return;
+        }
+
+        // Fit composite hanging garment cleanly inside preview frame
+        let lay = computeCustomHangLayout(activeHg, availH, aspect);
+        if (lay.slotW > availW) {
+          const shrink = availW / lay.slotW;
+          lay = computeCustomHangLayout(activeHg, availH * shrink, aspect);
+        }
+        const topY = (ch - lay.totalH) / 2;
+        const hgX = (cw - lay.hgW) / 2;
+        const gX = (cw - lay.garmentW) / 2;
+        const gY = topY + lay.garmentTop;
+
+        paintBar(ctx, cw, topY + Math.max(4, lay.hgH * 0.12));
+        if (!lay.inFront) {
+          drawHangerOnCanvas(ctx, activeHg, toteImg, hgX, topY, lay.hgW, lay.hgH);
+        }
+        ctx.drawImage(img, gX, gY, lay.garmentW, lay.garmentH);
+        if (lay.inFront) {
+          drawHangerOnCanvas(ctx, activeHg, toteImg, hgX, topY, lay.hgW, lay.hgH);
+        }
+      })
+      .catch(() => {});
+  });
 }
 
 function renderImageSlot(p, side) {
@@ -366,6 +436,11 @@ function renderImageSlot(p, side) {
   const customUrl = isFront ? p.custom_front_url : p.custom_back_url;
   const box = isFront ? p.default_front_box || p.front_box : p.default_back_box || p.back_box;
   const sideLabel = isFront ? t('admFrontImg') : t('admBackImg');
+  const activeHg = resolveHangerStyle({
+    hangerStyle: p.hanger_style || 'auto',
+    category: p.category,
+    isCustom: Boolean(customUrl),
+  });
   return `
     <div class="media-slot">
       <div class="media-slot-head">
@@ -375,7 +450,7 @@ function renderImageSlot(p, side) {
       <div class="media-frame">
         ${
           customUrl
-            ? `<img src="${esc(customUrl)}" alt="${esc(p.name)} ${esc(side)}">`
+            ? `<canvas class="custom-hang-preview" width="220" height="260" data-url="${esc(customUrl)}" data-hanger="${esc(activeHg || '')}"></canvas>`
             : `<canvas class="sprite-preview" width="160" height="190" data-sheet="${esc(box[0])}" data-x0="${box[1]}" data-y0="${box[2]}" data-x1="${box[3]}" data-y1="${box[4]}"></canvas>`
         }
       </div>
@@ -504,6 +579,15 @@ function renderProductsTab() {
             <input type="file" name="back_file" accept="image/png,image/jpeg,image/webp,image/gif" class="file-box">
           </div>
         </div>
+        <div class="field">
+          <label>${esc(t('admHangerLabel'))} — <span style="font-weight:400">${esc(t('admHangerAutoHint'))}</span></label>
+          <select name="hanger_style">
+            ${HANGER_OPTIONS.map((opt) => {
+              const labels = t('admHangerOpts') || {};
+              return `<option value="${opt}" ${opt === 'auto' ? 'selected' : ''}>${esc(labels[opt] || opt)}</option>`;
+            }).join('')}
+          </select>
+        </div>
         <div style="display:flex;gap:10px;justify-content:flex-end">
           <button type="button" class="btn line sm" id="cancelCreateProdBtn">${esc(t('dCancel'))}</button>
           <button type="submit" class="btn sm" id="submitCreateProdBtn">${esc(t('admCreateBtn'))}</button>
@@ -550,6 +634,19 @@ function renderProductsTab() {
               <input type="text" class="img-url-input" placeholder="${esc(t('admImgUrlPh'))}" value="">
               <button type="submit" class="btn sm line">${esc(t('admApplyUrl'))}</button>
             </form>
+            <div class="hanger-picker">
+              <div class="hanger-picker-head">
+                <span class="section-mini-label" style="margin:0">${esc(t('admHangerLabel'))}</span>
+                <span class="hanger-hint">${esc(t('admHangerAutoHint'))}</span>
+              </div>
+              <div class="hanger-pills" role="group" aria-label="${esc(t('admHangerLabel'))}">
+                ${HANGER_OPTIONS.map((opt) => {
+                  const curHg = p.hanger_style || 'auto';
+                  const labels = t('admHangerOpts') || {};
+                  return `<button type="button" class="hanger-pill ${curHg === opt ? 'on' : ''}" data-pid="${p.id}" data-hanger="${opt}">${hangerMiniIcon(opt)}<span>${esc(labels[opt] || opt)}</span></button>`;
+                }).join('')}
+              </div>
+            </div>
           </div>
 
           <div class="prod-edit-full">
@@ -965,6 +1062,7 @@ function bindTabEvents(scope) {
             short_desc: String(fd.get('short_desc') || '').trim(),
             material_html: String(fd.get('material_html') || '').trim(),
             long_desc_html: String(fd.get('long_desc_html') || '').trim(),
+            hanger_style: String(fd.get('hanger_style') || 'auto'),
             variants,
             active: true,
           });
@@ -1120,6 +1218,20 @@ function bindTabEvents(scope) {
         try {
           await api.adminResetProductImage(pid, side);
           toast(t('admImgReset'));
+          await loadAll();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      };
+    });
+
+    scope.querySelectorAll('.hanger-pill').forEach((btn) => {
+      btn.onclick = async () => {
+        const pid = Number(btn.dataset.pid);
+        const hanger_style = btn.dataset.hanger;
+        try {
+          await api.adminUpdateProduct(pid, { hanger_style });
+          toast(t('admHangerSaved'));
           await loadAll();
         } catch (err) {
           toast(err.message, true);
