@@ -118,13 +118,13 @@ nav{position:fixed;z-index:50;inset:0 0 auto 0;height:calc(74*var(--u));padding:
 .slot{position:absolute;transform-origin:50% 0;will-change:transform;touch-action:pan-y;display:block}
 .slot .sp,.slot .hg{position:absolute;left:0;top:0;pointer-events:none}
 .slot .gs{position:absolute;inset:0;pointer-events:none;z-index:1}
-.hg{visibility:hidden;z-index:0}
-.hg.hg-visible{visibility:visible}
+.hg{display:none;z-index:0}
+.hg.hg-visible{display:block}
 .hg.hg-front{z-index:2}
-.empty .hg{visibility:visible}.empty .gs{visibility:hidden}
+.empty .hg{display:block}.empty .gs{visibility:hidden}
 .hung-thumb{position:relative;display:inline-block;pointer-events:none}
 .hung-thumb .sp,.hung-thumb .hg{position:absolute;top:0;left:0;pointer-events:none}
-.hung-thumb .hg{visibility:visible;z-index:0}
+.hung-thumb .hg{display:block;z-index:0}
 .hung-thumb .hg.hg-front{z-index:2}
 .hung-thumb .gt{position:absolute;left:0;z-index:1}
 #piece{

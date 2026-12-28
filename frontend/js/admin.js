@@ -1,15 +1,15 @@
 /** The 2H Studio Ledger SPA (Sidebar Shell + Dark/Light + EN/VI + Full CRUD & Analytics) */
-import { api } from './api.js?v=7';
+import { api } from './api.js?v=9';
 import {
   analyzeLoadedImage,
   computeSmartHangLayout,
-  drawHangerOnCanvas,
+  drawHangerLayer,
   HANGER_OPTIONS,
   HANGER_SHEET_URL,
   hangerMiniIcon,
   resolveHangerStyle,
-} from './hanger.js?v=7';
-import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=7';
+} from './hanger.js?v=9';
+import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=9';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);
@@ -439,12 +439,12 @@ function paintAdminSpritePreviews() {
         const gY = topY + lay.garmentTop;
 
         paintBar(ctx, cw, topY + Math.max(4, lay.hgH * 0.10));
-        if (!lay.inFront) {
-          drawHangerOnCanvas(ctx, activeHg, toteImg, hgX, topY, lay.hgW, lay.hgH);
+        if (lay.hasBackLayer) {
+          drawHangerLayer(ctx, activeHg, toteImg, hgX, topY, lay.hgW, lay.hgH, 'back', lay.frontOverlay);
         }
         ctx.drawImage(img, srcX, srcY, srcW, srcH, gX, gY, lay.garmentW, lay.garmentH);
-        if (lay.inFront) {
-          drawHangerOnCanvas(ctx, activeHg, toteImg, hgX, topY, lay.hgW, lay.hgH);
+        if (lay.frontOverlay) {
+          drawHangerLayer(ctx, activeHg, toteImg, hgX, topY, lay.hgW, lay.hgH, 'front', lay.frontOverlay);
         }
       })
       .catch(() => {});
