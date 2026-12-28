@@ -7,8 +7,8 @@
  * - Complete EN / VI bilingual localization
  * - Full Catalogue Grid, Craft & Size Guide, Live Reviews, and Newsletter Footer
  */
-import { api } from './api.js?v=9';
-import { createDrawerController } from './drawers.js?v=9';
+import { api } from './api.js?v=10';
+import { createDrawerController } from './drawers.js?v=10';
 import {
   analyzeGarmentImage,
   computeSmartHangLayout,
@@ -17,9 +17,9 @@ import {
   fallbackSilhouette,
   loadHangerSheet,
   resolveHangerStyle,
-} from './hanger.js?v=9';
-import { getLang, localizeProduct, t, toggleLang } from './i18n.js?v=9';
-import { createEditorialSections } from './sections.js?v=9';
+} from './hanger.js?v=10';
+import { getLang, localizeProduct, t, toggleLang } from './i18n.js?v=10';
+import { createEditorialSections } from './sections.js?v=10';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);
@@ -461,12 +461,11 @@ async function boot() {
 
       if (both) {
         const silB = g.backSil || fallbackSilhouette(g.b[3] - g.b[1], g.b[4] - g.b[2], g.cat);
-        const layB = g.customBack ? computeSmartHangLayout(activeHg, h, silB) : lay;
-        b = sprite(g.b, layB.garmentH, sp);
-        // Lock back garment's top center onto the exact same 3D hanger axis when flipping front <-> back
+        b = sprite(g.b, lay.garmentH, sp);
+        // Lock back garment onto the exact same 3D hanger height & axis when flipping front <-> back
         const hgCenter = lay.hgLeft + lay.hgW / 2;
         b.style.left = hgCenter - b.w * (0.5 + (silB.topCenterOffsetX || 0)) + 'px';
-        b.style.top = layB.garmentTop + 'px';
+        b.style.top = lay.garmentTop + 'px';
       } else {
         const bAspect = (g.b[3] - g.b[1]) / Math.max(1, g.b[4] - g.b[2]);
         b = Object.assign(D.createElement('i'), { w: lay.garmentH * bAspect });

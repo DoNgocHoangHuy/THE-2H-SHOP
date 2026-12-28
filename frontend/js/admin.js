@@ -1,5 +1,5 @@
 /** The 2H Studio Ledger SPA (Sidebar Shell + Dark/Light + EN/VI + Full CRUD & Analytics) */
-import { api } from './api.js?v=9';
+import { api } from './api.js?v=10';
 import {
   analyzeLoadedImage,
   computeSmartHangLayout,
@@ -8,8 +8,8 @@ import {
   HANGER_SHEET_URL,
   hangerMiniIcon,
   resolveHangerStyle,
-} from './hanger.js?v=9';
-import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=9';
+} from './hanger.js?v=10';
+import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=10';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);

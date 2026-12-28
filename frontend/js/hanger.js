@@ -1,4 +1,4 @@
-/** Smart 3D silhouette-aware studio hanger renderer & layout engine for The 2H. */
+/** Universal 3D silhouette-aware studio hanger renderer & layout engine for The 2H. */
 
 export const HANGER_SHEET_URL = '/assets/tote/to.webp?v=2';
 export const HANGER_BOXES = {
@@ -49,11 +49,19 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+function median(arr, fallback) {
+  if (!arr.length) return fallback;
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 /**
- * Analyze actual foreground pixels of an uploaded garment image:
+ * Analyze actual foreground pixels of any uploaded garment image:
  * - Tightly trims transparent or solid-studio margins while discarding detached corner sparkles/watermarks
- * - Measures real top span, upper shoulder seam span (above flared sleeves), hollow center (neck loop / twin straps),
- *   horizontal top center offset, and neckline dip
+ * - Detects outer front strap inner boundaries (`innerLeftFrac`, `innerRightFrac`) for BOTH cross-back straps
+ *   and neck-loop cords so inner back straps/bridges always thread BEHIND the hanger while outer straps wrap IN FRONT
+ * - Detects collar opening width (`collarSpan`) & neckline dip (`neckApexY`) for coats, shirts, vests, knitwear
  */
 export function analyzeGarmentImage(url, category = '') {
   const key = `${url}::${category}`;
@@ -86,6 +94,11 @@ export function fallbackSilhouette(w, h, category = '') {
     topSpan: topKind === 'neck_loop' ? 0.34 : topKind === 'waist' ? 0.88 : 0.66,
     upperSpan: topKind === 'neck_loop' ? 0.42 : topKind === 'waist' ? 0.88 : 0.72,
     shoulderSpan: topKind === 'neck_loop' ? 0.50 : 0.82,
+    collarSpan: 0.32,
+    collarCenter: 0.5,
+    innerLeftFrac: topKind === 'neck_loop' ? 0.36 : 0.30,
+    innerRightFrac: topKind === 'neck_loop' ? 0.64 : 0.70,
+    hasSplitStraps: topKind === 'neck_loop' || topKind === 'straps',
     neckApexY: topKind === 'shoulders' ? 0.05 : 0.01,
     topCenterOffsetX: 0,
     hasHollowTop: topKind === 'neck_loop' || topKind === 'straps',
@@ -261,11 +274,63 @@ export function analyzeLoadedImage(img, category = '') {
     };
   };
 
+  const bCollar = measureRowBand(0.025, 0.014);
   const bTop = measureRowBand(0.035);
   const bNeck = measureRowBand(0.08);
   const bUpper = measureRowBand(0.12);
   const bShoulder = measureRowBand(0.18);
   const bBody = measureRowBand(0.34);
+
+  // Universal horizontal run scanner across the upper strap/cord band (t = 0.055 .. 0.115):
+  // Finds the EXACT inner edges of the outer-left & outer-right front straps/cords —
+  // works seamlessly for 2-cord neck loops (prod_32), 4-leg cross-back straps (prod_33), AND dungaree straps!
+  const leftInnerSamples = [];
+  const rightInnerSamples = [];
+  const yScan0 = Math.max(minY, Math.round(minY + 0.055 * fgH));
+  const yScan1 = Math.min(maxY, Math.round(minY + 0.115 * fgH));
+
+  for (let y = yScan0; y <= yScan1; y++) {
+    const runs = [];
+    let inRun = false;
+    let rStart = 0;
+    for (let x = minX; x <= maxX; x++) {
+      if (isFg(x, y)) {
+        if (!inRun) {
+          inRun = true;
+          rStart = x;
+        }
+      } else if (inRun) {
+        inRun = false;
+        if (x - rStart >= 2) runs.push([rStart, x - 1]);
+      }
+    }
+    if (inRun && maxX - rStart + 1 >= 2) runs.push([rStart, maxX]);
+
+    // Merge tiny <=2px anti-alias holes within a single strap
+    const merged = [];
+    for (const run of runs) {
+      if (merged.length && run[0] - merged[merged.length - 1][1] <= 2) {
+        merged[merged.length - 1][1] = run[1];
+      } else {
+        merged.push([run[0], run[1]]);
+      }
+    }
+
+    if (merged.length >= 2) {
+      const first = merged[0];
+      const last = merged[merged.length - 1];
+      if (last[0] - first[1] > fgW * 0.14) {
+        leftInnerSamples.push((first[1] + 1 - minX) / fgW);
+        rightInnerSamples.push((last[0] - minX) / fgW);
+      }
+    }
+  }
+
+  const hasSplitStraps = leftInnerSamples.length >= 2;
+  const fallbackLeft = clamp(bTop.center - bTop.span * 0.42, 0.12, 0.44);
+  const fallbackRight = clamp(bTop.center + bTop.span * 0.42, 0.56, 0.88);
+  const innerLeftFrac = clamp(median(leftInnerSamples, fallbackLeft), 0.08, 0.47);
+  const innerRightFrac = clamp(median(rightInnerSamples, fallbackRight), 0.53, 0.92);
 
   const cxSample = Math.round(minX + bTop.center * fgW);
   let neckY = minY;
@@ -294,10 +359,10 @@ export function analyzeLoadedImage(img, category = '') {
   if (isClipCategory(category)) {
     topKind = 'waist';
   } else if (isLoopCategory(category)) {
-    topKind = bTop.hollow && bTop.span >= 0.46 ? 'straps' : 'neck_loop';
+    topKind = bTop.hollow && bTop.span >= 0.44 ? 'straps' : 'neck_loop';
   } else if (narrowNeckLoop) {
     topKind = 'neck_loop';
-  } else if (isStrapCategory(category) || (bTop.hollow && bNeck.hollow && bTop.span >= 0.36 && bTop.span < 0.80)) {
+  } else if (isStrapCategory(category) || (bTop.hollow && hasSplitStraps && bTop.span >= 0.36 && bTop.span < 0.84)) {
     topKind = 'straps';
   }
 
@@ -320,6 +385,11 @@ export function analyzeLoadedImage(img, category = '') {
     topSpan: clamp(bTop.span, 0.16, 1),
     upperSpan: clamp(bUpper.span, 0.22, 1),
     shoulderSpan: clamp(Math.max(bUpper.span, bShoulder.span), 0.26, 1),
+    collarSpan: clamp(bCollar.span, 0.18, 0.60),
+    collarCenter: clamp(bCollar.center, 0.35, 0.65),
+    innerLeftFrac,
+    innerRightFrac,
+    hasSplitStraps,
     neckApexY,
     topCenterOffsetX: clamp(bTop.center - 0.5, -0.16, 0.16),
     hasHollowTop,
@@ -343,10 +413,9 @@ export function resolveHangerStyle({ hangerStyle = 'auto', category = '', isCust
 }
 
 /**
- * Compute physically accurate 3D hanger + garment layout & foreground interlocking mask.
- * Returns `frontOverlay` describing the exact part of the hanger that passes IN FRONT OF the garment
- * (e.g. central wood/brass neck arch in front of a looped neck cord, front J-hook lip in front of a cord,
- * or steel clip jaws in front of a trouser waistband).
+ * Compute physically accurate 3D hanger + garment layout & foreground interlocking mask
+ * for EVERY garment silhouette (neck loops, cross-back straps, twin dungaree straps,
+ * collared coats/shirts/vests/knitwear, and waistbands).
  */
 export function computeSmartHangLayout(style, totalH, sil) {
   const aspect = clamp(sil?.fgAspect || 0.72, 0.30, 2.0);
@@ -358,9 +427,6 @@ export function computeSmartHangLayout(style, totalH, sil) {
   const topShift = sil?.topCenterOffsetX ?? 0;
 
   if (style === 'hook') {
-    // True 3D Brushed-Steel S-Hook:
-    // - Back layer: top rail hook + vertical stem + beechwood collar bead + back drop behind the cord
-    // - Front layer: curved bottom cradle bend + upturned front steel tip wrapping UP IN FRONT OF the cord!
     const hgH = Math.max(24, totalH * 0.165);
     const hgW = hgH * 0.44;
     const garmentTop = hgH * 0.70;
@@ -385,7 +451,6 @@ export function computeSmartHangLayout(style, totalH, sil) {
   }
 
   if (style === 'clip') {
-    // Real Beechwood + Twin Chrome Clip Hanger: clips grip IN FRONT OF the waistband
     const hgAspect = 820 / 420;
     const estHeadroom = totalH * 0.13;
     const estGarmentW = Math.max(24, totalH - estHeadroom) * aspect;
@@ -421,7 +486,6 @@ export function computeSmartHangLayout(style, totalH, sil) {
 
   let widthFactor;
   if (kind === 'neck_loop') {
-    // Cradles both top corners of the braided neck loop cleanly while staying narrower than the bib/waist
     widthFactor = clamp(Math.max(topSpan * 1.44, upperSpan * 1.02), 0.44, 0.58);
   } else if (kind === 'straps') {
     widthFactor = clamp(Math.max(topSpan * 1.38, shoulderSpan * 0.92), 0.56, 0.90);
@@ -431,14 +495,12 @@ export function computeSmartHangLayout(style, totalH, sil) {
     widthFactor = clamp(upperSpan * 0.86, 0.48, 0.78);
   }
 
-  const minHgW = kind === 'neck_loop' ? totalH * 0.24 : totalH * 0.24;
+  const minHgW = totalH * 0.24;
   const hgW = clamp(estGarmentW * widthFactor, minHgW, estGarmentW * 0.92);
   const hgH = hgW / hgAspect;
 
   let overlapRatio;
   if (kind === 'neck_loop') {
-    // Seat horizontal top cord right at 0.50 * hgH so it threads DIRECTLY BEHIND the solid neck arch (0.45..0.66 * hgH)
-    // while the left & right braided cords loop over and drop IN FRONT OF the outer hanger shoulders!
     overlapRatio = 0.50;
   } else if (kind === 'straps') {
     const u = clamp((topSpan * estGarmentW) / Math.max(1, hgW), 0.25, 0.85);
@@ -457,17 +519,43 @@ export function computeSmartHangLayout(style, totalH, sil) {
   const gLeft = (slotW - garmentW) / 2;
   const hgLeft = gLeft + garmentW * (0.5 + topShift) - hgW / 2;
 
-  // Build true 3D foreground interlocking spec:
-  // For neck_loop: central hanger neck arch sits IN FRONT OF the top horizontal cord (strictly inside the two side cords!)
-  // so the cord genuinely wraps over the shoulders and threads BEHIND the hanger neck!
+  // Universal 3D foreground interlocking for ALL wood/brass garments:
+  // - neck_loop & straps (cross-back aprons, neck-cord aprons, dungarees, overalls):
+  //     Draw the hanger's central neck & inner shoulder arch IN FRONT strictly between the exact inner edges
+  //     of the left & right outer front straps (`innerLeftFrac` .. `innerRightFrac`).
+  //     Outer front straps stay IN FRONT of outer arms; top strap curves wrap OVER the transparent top edge;
+  //     inner diagonal X-straps & top horizontal neck cords genuinely thread BEHIND the hanger!
+  // - shoulders (coats, shirts, overshirts, vests, cardigans, sweaters):
+  //     Draw the steel/brass hook + top collar crest IN FRONT strictly inside the collar opening and gently
+  //     feathered above the front neckline (`maxYRatio: 0.63`) so the hook & wooden arch emerge naturally from
+  //     INSIDE the collar (in front of the back collar wall, behind the front collar flaps & shoulders)!
   let frontOverlay = null;
-  if (kind === 'neck_loop') {
-    const topCordW = topSpan * garmentW;
-    // Stay strictly inside the left & right vertical braided cords (<= 40% of topCordW from center)
-    const bridgeHalfPx = clamp(topCordW * 0.40, hgW * 0.16, hgW * 0.34);
+  if (kind === 'neck_loop' || kind === 'straps') {
+    const innerL = sil?.innerLeftFrac ?? (0.5 + topShift - topSpan * 0.38);
+    const innerR = sil?.innerRightFrac ?? (0.5 + topShift + topSpan * 0.38);
+    const slotInnerL = gLeft + innerL * garmentW;
+    const slotInnerR = gLeft + innerR * garmentW;
+    const bridgeLeftRatio = clamp((slotInnerL - hgLeft) / Math.max(1, hgW), 0.12, 0.44);
+    const bridgeRightRatio = clamp((slotInnerR - hgLeft) / Math.max(1, hgW), 0.56, 0.88);
     frontOverlay = {
       mode: 'neck_bridge',
-      bridgeHalfRatio: bridgeHalfPx / Math.max(1, hgW),
+      bridgeLeftRatio,
+      bridgeRightRatio,
+      maxYRatio: 1.0,
+    };
+  } else if (kind === 'shoulders') {
+    const cCenter = sil?.collarCenter ?? (0.5 + topShift);
+    const cHalf = clamp((sil?.collarSpan ?? 0.30) * 0.34, 0.08, 0.18);
+    const slotInnerL = gLeft + (cCenter - cHalf) * garmentW;
+    const slotInnerR = gLeft + (cCenter + cHalf) * garmentW;
+    const bridgeLeftRatio = clamp((slotInnerL - hgLeft) / Math.max(1, hgW), 0.24, 0.44);
+    const bridgeRightRatio = clamp((slotInnerR - hgLeft) / Math.max(1, hgW), 0.56, 0.76);
+    frontOverlay = {
+      mode: 'collar_crest',
+      bridgeLeftRatio,
+      bridgeRightRatio,
+      // Smoothly fades above front buttons/zippers while sitting cleanly in front of back collar rim
+      maxYRatio: clamp(overlapRatio + 0.14, 0.58, 0.68),
     };
   }
 
@@ -511,7 +599,6 @@ export function drawNeckHookLayer(ctx, x, y, w, h, layer = 'full') {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // BACK LAYER: upper rail hook + vertical steel shaft + beechwood bead + back drop behind the cord
   if (layer === 'full' || layer === 'back') {
     ctx.save();
     ctx.shadowColor = 'rgba(22, 24, 28, 0.26)';
@@ -526,7 +613,6 @@ export function drawNeckHookLayer(ctx, x, y, w, h, layer = 'full') {
     ctx.lineTo(cx, lowCy + lowR * 0.52);
     ctx.stroke();
 
-    // Turned natural beechwood ferrule bead on upper shaft
     ctx.shadowColor = 'transparent';
     const beadW = wire * 2.25;
     const beadH = Math.max(wire * 2.4, h * 0.088);
@@ -540,7 +626,6 @@ export function drawNeckHookLayer(ctx, x, y, w, h, layer = 'full') {
     ctx.roundRect(cx - beadW / 2, beadY - beadH / 2, beadW, beadH, beadW * 0.45);
     ctx.fill();
 
-    // Top specular highlight
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.lineWidth = Math.max(0.7, wire * 0.28);
     ctx.beginPath();
@@ -549,7 +634,6 @@ export function drawNeckHookLayer(ctx, x, y, w, h, layer = 'full') {
     ctx.restore();
   }
 
-  // FRONT LAYER: bottom cradle curve passing UNDER the cord & curling UP IN FRONT OF the cord!
   if (layer === 'full' || layer === 'front') {
     ctx.save();
     ctx.shadowColor = 'rgba(18, 16, 14, 0.42)';
@@ -562,11 +646,9 @@ export function drawNeckHookLayer(ctx, x, y, w, h, layer = 'full') {
     ctx.strokeStyle = steelGrad;
     ctx.lineWidth = wire * 1.05;
     ctx.beginPath();
-    // Starts cleanly at bottom bend underneath the cord and sweeps up in front of the cord
     ctx.arc(cradleCx, lowCy, cradleR, Math.PI * 0.72, -Math.PI * 0.14, true);
     ctx.stroke();
 
-    // Rounded steel ball finial at the front upturned tip
     const tipX = cradleCx + Math.cos(-Math.PI * 0.14) * cradleR;
     const tipY = lowCy + Math.sin(-Math.PI * 0.14) * cradleR;
     ctx.shadowColor = 'transparent';
@@ -575,7 +657,6 @@ export function drawNeckHookLayer(ctx, x, y, w, h, layer = 'full') {
     ctx.arc(tipX, tipY, wire * 0.65, 0, Math.PI * 2);
     ctx.fill();
 
-    // Bright chrome highlight along the front upturned lip
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
     ctx.lineWidth = Math.max(0.7, wire * 0.28);
     ctx.beginPath();
@@ -605,7 +686,6 @@ export function drawBrassHanger(ctx, x, y, w, h, withShadow = true) {
     ctx.shadowOffsetY = Math.max(2, h * 0.028);
   }
 
-  // 1. Brushed-brass upper rail hook (matches to.webp hook orientation & rail seat)
   const hookGrad = ctx.createLinearGradient(cx - w * 0.15, 0, cx + w * 0.15, h * 0.48);
   hookGrad.addColorStop(0, '#785a29');
   hookGrad.addColorStop(0.35, '#dfc27e');
@@ -624,7 +704,6 @@ export function drawBrassHanger(ctx, x, y, w, h, withShadow = true) {
   ctx.lineTo(cx, h * 0.46);
   ctx.stroke();
 
-  // 2. Contoured solid brushed-brass shoulder body (thick central arch 0.44..0.64 * h, tapering cleanly to rounded tips)
   const bodyGrad = ctx.createLinearGradient(0, h * 0.42, w, h * 0.94);
   bodyGrad.addColorStop(0, '#8d6c34');
   bodyGrad.addColorStop(0.22, '#cfa963');
@@ -638,51 +717,21 @@ export function drawBrassHanger(ctx, x, y, w, h, withShadow = true) {
 
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  // Top ridge from left tip -> central arch crest -> right tip
   ctx.moveTo(edgeL, h * 0.875);
-  ctx.bezierCurveTo(
-    w * 0.07, h * 0.79,
-    w * 0.24, h * 0.67,
-    w * 0.36, h * 0.54
-  );
-  ctx.bezierCurveTo(
-    w * 0.42, h * 0.465,
-    w * 0.46, h * 0.44,
-    cx, h * 0.44
-  );
-  ctx.bezierCurveTo(
-    w * 0.54, h * 0.44,
-    w * 0.58, h * 0.465,
-    w * 0.64, h * 0.54
-  );
-  ctx.bezierCurveTo(
-    w * 0.76, h * 0.67,
-    w * 0.93, h * 0.79,
-    edgeR, h * 0.875
-  );
-  // Rounded right shoulder tip
+  ctx.bezierCurveTo(w * 0.07, h * 0.79, w * 0.24, h * 0.67, w * 0.36, h * 0.54);
+  ctx.bezierCurveTo(w * 0.42, h * 0.465, w * 0.46, h * 0.44, cx, h * 0.44);
+  ctx.bezierCurveTo(w * 0.54, h * 0.44, w * 0.58, h * 0.465, w * 0.64, h * 0.54);
+  ctx.bezierCurveTo(w * 0.76, h * 0.67, w * 0.93, h * 0.79, edgeR, h * 0.875);
   ctx.quadraticCurveTo(w * 0.985, h * 0.925, w * 0.945, h * 0.945);
-  // Underside curve returning right tip -> center underside -> left tip
-  ctx.bezierCurveTo(
-    w * 0.84, h * 0.845,
-    w * 0.68, h * 0.745,
-    w * 0.57, h * 0.655
-  );
+  ctx.bezierCurveTo(w * 0.84, h * 0.845, w * 0.68, h * 0.745, w * 0.57, h * 0.655);
   ctx.quadraticCurveTo(cx, h * 0.605, w * 0.43, h * 0.655);
-  ctx.bezierCurveTo(
-    w * 0.32, h * 0.745,
-    w * 0.16, h * 0.845,
-    w * 0.055, h * 0.945
-  );
-  // Rounded left shoulder tip
+  ctx.bezierCurveTo(w * 0.32, h * 0.745, w * 0.16, h * 0.845, w * 0.055, h * 0.945);
   ctx.quadraticCurveTo(w * 0.015, h * 0.925, edgeL, h * 0.875);
   ctx.closePath();
   ctx.fill();
 
-  // 3. Subtle 3D metallic edge bevels (crisp dark underside rim + bright top specular sheen)
   ctx.shadowColor = 'transparent';
 
-  // Dark underside bevel
   ctx.strokeStyle = 'rgba(72, 50, 18, 0.45)';
   ctx.lineWidth = Math.max(1.0, h * 0.014);
   ctx.beginPath();
@@ -692,7 +741,6 @@ export function drawBrassHanger(ctx, x, y, w, h, withShadow = true) {
   ctx.bezierCurveTo(w * 0.68, h * 0.738, w * 0.84, h * 0.838, w * 0.94, h * 0.935);
   ctx.stroke();
 
-  // Warm bright top specular ridge
   ctx.strokeStyle = 'rgba(255, 249, 224, 0.58)';
   ctx.lineWidth = Math.max(0.85, h * 0.013);
   ctx.beginPath();
@@ -702,7 +750,6 @@ export function drawBrassHanger(ctx, x, y, w, h, withShadow = true) {
   ctx.bezierCurveTo(w * 0.53, h * 0.45, w * 0.565, h * 0.468, w * 0.62, h * 0.53);
   ctx.stroke();
 
-  // Brass collar washer where hook enters arch
   ctx.fillStyle = '#c49d56';
   ctx.beginPath();
   ctx.ellipse(cx, h * 0.445, wire * 1.15, wire * 0.55, 0, 0, Math.PI * 2);
@@ -740,7 +787,7 @@ function drawWoodOrClipRaw(ctx, style, toteSheetImg, x, y, w, h, withShadow = fa
 
 /**
  * Paint a specific 3D layer ('back' or 'front') of any hanger style onto an arbitrary canvas context.
- * Used identically by Storefront and Admin live preview so 3D interlocking matches 1:1.
+ * Used identically by Storefront and Admin live preview so 3D interlocking matches 1:1 on ALL garment types.
  */
 export function drawHangerLayer(ctx, style, toteSheetImg, x, y, w, h, layer = 'back', overlaySpec = null) {
   if (!style) return;
@@ -764,18 +811,21 @@ export function drawHangerLayer(ctx, style, toteSheetImg, x, y, w, h, layer = 'b
     return;
   }
 
-  if (layer === 'front' && overlaySpec?.mode === 'neck_bridge') {
-    // Render ONLY the central hook + neck arch IN FRONT OF the looped top cord (strictly inside the two side cords!)
-    // using an offscreen feathered mask + realistic ambient occlusion shadow cast onto the cord behind!
-    const halfRatio = clamp(overlaySpec.bridgeHalfRatio || 0.28, 0.14, 0.36);
+  if (layer === 'front' && (overlaySpec?.mode === 'neck_bridge' || overlaySpec?.mode === 'collar_crest')) {
+    const leftRatio = clamp(overlaySpec.bridgeLeftRatio ?? 0.24, 0.06, 0.45);
+    const rightRatio = clamp(overlaySpec.bridgeRightRatio ?? 0.76, 0.55, 0.94);
+    const maxYRatio = overlaySpec.maxYRatio ?? 1.0;
+
     const pad = Math.max(6, Math.ceil(h * 0.08));
     const ow = Math.max(2, Math.ceil(w + pad * 2));
     const oh = Math.max(2, Math.ceil(h + pad * 2));
+    const hiDpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const off = document.createElement('canvas');
-    off.width = ow;
-    off.height = oh;
+    off.width = Math.max(2, Math.ceil(ow * hiDpr));
+    off.height = Math.max(2, Math.ceil(oh * hiDpr));
     const octx = off.getContext('2d');
+    octx.setTransform(hiDpr, 0, 0, hiDpr, 0, 0);
     octx.imageSmoothingQuality = 'high';
 
     if (style === 'brass') {
@@ -784,24 +834,38 @@ export function drawHangerLayer(ctx, style, toteSheetImg, x, y, w, h, layer = 'b
       drawWoodOrClipRaw(octx, 'wood', toteSheetImg, pad, pad, w, h, false);
     }
 
-    // Feathered horizontal mask keeping the central arch 100% opaque and smoothly fading to 0% right before the side cords
-    const cx = pad + w * 0.5;
-    const bridgeHalf = w * halfRatio;
-    const feather = Math.max(2.5, bridgeHalf * 0.16);
-    const maskGrad = octx.createLinearGradient(cx - bridgeHalf, 0, cx + bridgeHalf, 0);
-    const fStop = clamp(feather / (bridgeHalf * 2), 0.03, 0.22);
-    maskGrad.addColorStop(0, 'rgba(0,0,0,0)');
-    maskGrad.addColorStop(fStop, 'rgba(0,0,0,1)');
-    maskGrad.addColorStop(1 - fStop, 'rgba(0,0,0,1)');
-    maskGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    // Horizontal feathered mask strictly inside [leftRatio, rightRatio] (between outer front straps / collar walls)
+    const bx0 = pad + w * leftRatio;
+    const bx1 = pad + w * rightRatio;
+    const bw = Math.max(4, bx1 - bx0);
+    const hFeather = Math.max(2, Math.min(bw * 0.07, w * 0.022));
+    const hStop = clamp(hFeather / bw, 0.02, 0.14);
+
+    const hGrad = octx.createLinearGradient(bx0, 0, bx1, 0);
+    hGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    hGrad.addColorStop(hStop, 'rgba(0,0,0,1)');
+    hGrad.addColorStop(1 - hStop, 'rgba(0,0,0,1)');
+    hGrad.addColorStop(1, 'rgba(0,0,0,0)');
 
     octx.globalCompositeOperation = 'destination-in';
-    octx.fillStyle = maskGrad;
-    octx.fillRect(cx - bridgeHalf, 0, bridgeHalf * 2, oh);
+    octx.fillStyle = hGrad;
+    octx.fillRect(0, 0, ow, oh);
 
-    // Stamp onto destination with realistic contact drop-shadow onto the cord passing behind the hanger neck!
+    // Optional soft vertical feather for collared shirts/coats/vests so front collar/buttons remain untouched
+    if (maxYRatio < 0.99) {
+      const byEnd = pad + h * maxYRatio;
+      const vFeather = Math.max(3, h * 0.08);
+      const vGrad = octx.createLinearGradient(0, byEnd - vFeather, 0, byEnd);
+      vGrad.addColorStop(0, 'rgba(0,0,0,1)');
+      vGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      octx.globalCompositeOperation = 'destination-in';
+      octx.fillStyle = vGrad;
+      octx.fillRect(0, 0, ow, oh);
+    }
+
+    // Stamp onto destination with realistic contact drop-shadow cast onto the back straps / back cord / back collar!
     ctx.save();
-    ctx.shadowColor = 'rgba(18, 14, 10, 0.42)';
+    ctx.shadowColor = 'rgba(18, 14, 10, 0.38)';
     ctx.shadowBlur = Math.max(2.5, h * 0.045);
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = Math.max(1.5, h * 0.025);
@@ -812,7 +876,6 @@ export function drawHangerLayer(ctx, style, toteSheetImg, x, y, w, h, layer = 'b
 
 /**
  * Create a standalone HiDPI canvas element for either the 'back' or 'front' 3D hanger layer.
- * Handles vector hangers ('brass', 'hook') synchronously and raster studio hangers ('wood', 'clip') cleanly once cached.
  */
 export function createHangerLayerCanvas(style, w, h, layer, overlaySpec, dpr = Math.min(window.devicePixelRatio || 1, 2)) {
   const cv = document.createElement('canvas');

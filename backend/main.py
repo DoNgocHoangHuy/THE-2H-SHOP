@@ -38,6 +38,8 @@ async def security_and_cache_headers(request: Request, call_next):
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     if request.url.path.startswith("/assets/"):
         response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    elif request.url.path in ("/", "/admin", "/login", "/register", "/admin/login"):
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 

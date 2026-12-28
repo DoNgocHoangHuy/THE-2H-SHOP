@@ -1,6 +1,6 @@
 /** Full-stack slide-over drawer controller: Tote, Checkout, Order Tracking, Account Auth (EN/VI). */
-import { api } from './api.js?v=9';
-import { getLang, PRODUCT_VI, t } from './i18n.js?v=9';
+import { api } from './api.js?v=10';
+import { getLang, PRODUCT_VI, t } from './i18n.js?v=10';
 
 const $ = (s) => document.querySelector(s);
 const esc = (str) =>
