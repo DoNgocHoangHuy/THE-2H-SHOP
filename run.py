@@ -21,9 +21,11 @@ def _load_dotenv() -> None:
 
 if __name__ == "__main__":
     _load_dotenv()
+    reload_flag = os.environ.get("THE2H_RELOAD", "1").strip().lower() in ("1", "true", "yes")
     uvicorn.run(
         "backend.main:app",
         host=os.environ.get("THE2H_HOST", "127.0.0.1"),
         port=int(os.environ.get("THE2H_PORT", "8000")),
-        reload=False,
+        reload=reload_flag,
+        reload_dirs=["backend"] if reload_flag else None,
     )
