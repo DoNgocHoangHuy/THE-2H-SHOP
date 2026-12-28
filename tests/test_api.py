@@ -595,7 +595,7 @@ def test_admin_crud_state_machine_promo_cap_and_csv_formula_safety(client: TestC
     assert len(client.get("/api/catalog").json()["products"]) == 33
 
     # Update hanger_style across all supported options + reject invalid hanger style (422)
-    for hg in ("wood", "clip", "brass", "none", "auto"):
+    for hg in ("wood", "clip", "hook", "brass", "none", "auto"):
         hg_res = client.patch(f"/api/admin/products/{new_pid}", json={"hanger_style": hg})
         assert hg_res.status_code == 200 and hg_res.json()["product"]["hanger_style"] == hg
     assert client.patch(f"/api/admin/products/{new_pid}", json={"hanger_style": "invalid_hanger"}).status_code == 422

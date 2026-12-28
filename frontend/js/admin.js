@@ -1,14 +1,15 @@
 /** The 2H Studio Ledger SPA (Sidebar Shell + Dark/Light + EN/VI + Full CRUD & Analytics) */
-import { api } from './api.js?v=6';
+import { api } from './api.js?v=7';
 import {
-  computeCustomHangLayout,
+  analyzeLoadedImage,
+  computeSmartHangLayout,
   drawHangerOnCanvas,
   HANGER_OPTIONS,
   HANGER_SHEET_URL,
   hangerMiniIcon,
   resolveHangerStyle,
-} from './hanger.js?v=6';
-import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=6';
+} from './hanger.js?v=7';
+import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=7';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);
@@ -384,15 +385,26 @@ function paintAdminSpritePreviews() {
       .catch(() => {});
   });
 
-  // 2. Custom uploaded images — live composite with selected / auto hanger on rail bar
+  // 2. Custom uploaded images — silhouette-aware 1:1 live composite matching storefront rail
   app.querySelectorAll('canvas.custom-hang-preview').forEach((cv) => {
     const imgUrl = cv.dataset.url;
-    const activeHg = cv.dataset.hanger || '';
+    const rawStyle = cv.dataset.hangerStyle || 'auto';
+    const cat = cv.dataset.cat || '';
     if (!imgUrl) return;
-    const jobs = [loadSheetImg(imgUrl)];
-    if (activeHg === 'wood' || activeHg === 'clip') jobs.push(loadSheetImg(HANGER_SHEET_URL));
-    Promise.all(jobs)
-      .then(([img, toteImg]) => {
+    loadSheetImg(imgUrl)
+      .then(async (img) => {
+        const sil = analyzeLoadedImage(img, cat);
+        const activeHg = resolveHangerStyle({
+          hangerStyle: rawStyle,
+          category: cat,
+          isCustom: true,
+          silhouette: sil,
+        });
+        const toteImg =
+          activeHg === 'wood' || activeHg === 'clip'
+            ? await loadSheetImg(HANGER_SHEET_URL).catch(() => null)
+            : null;
+
         const ctx = cv.getContext('2d');
         const cw = cv.width;
         const ch = cv.height;
@@ -401,32 +413,36 @@ function paintAdminSpritePreviews() {
         const pad = 10;
         const availH = ch - pad * 2;
         const availW = cw - pad * 2;
-        const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+        const srcX = sil.minX;
+        const srcY = sil.minY;
+        const srcW = Math.max(1, sil.maxX - sil.minX);
+        const srcH = Math.max(1, sil.maxY - sil.minY);
 
         if (!activeHg) {
-          const scale = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
-          const dw = img.naturalWidth * scale;
-          const dh = img.naturalHeight * scale;
-          ctx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+          const scale = Math.min(availW / srcW, availH / srcH);
+          const dw = srcW * scale;
+          const dh = srcH * scale;
+          ctx.drawImage(img, srcX, srcY, srcW, srcH, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
           return;
         }
 
-        // Fit composite hanging garment cleanly inside preview frame
-        let lay = computeCustomHangLayout(activeHg, availH, aspect);
+        // Fit silhouette-matched hanging garment cleanly inside preview frame
+        let lay = computeSmartHangLayout(activeHg, availH, sil);
         if (lay.slotW > availW) {
           const shrink = availW / lay.slotW;
-          lay = computeCustomHangLayout(activeHg, availH * shrink, aspect);
+          lay = computeSmartHangLayout(activeHg, availH * shrink, sil);
         }
         const topY = (ch - lay.totalH) / 2;
-        const hgX = (cw - lay.hgW) / 2;
-        const gX = (cw - lay.garmentW) / 2;
+        const offX = (cw - lay.slotW) / 2;
+        const hgX = offX + lay.hgLeft;
+        const gX = offX + lay.garmentLeft;
         const gY = topY + lay.garmentTop;
 
-        paintBar(ctx, cw, topY + Math.max(4, lay.hgH * 0.12));
+        paintBar(ctx, cw, topY + Math.max(4, lay.hgH * 0.10));
         if (!lay.inFront) {
           drawHangerOnCanvas(ctx, activeHg, toteImg, hgX, topY, lay.hgW, lay.hgH);
         }
-        ctx.drawImage(img, gX, gY, lay.garmentW, lay.garmentH);
+        ctx.drawImage(img, srcX, srcY, srcW, srcH, gX, gY, lay.garmentW, lay.garmentH);
         if (lay.inFront) {
           drawHangerOnCanvas(ctx, activeHg, toteImg, hgX, topY, lay.hgW, lay.hgH);
         }
@@ -440,11 +456,6 @@ function renderImageSlot(p, side) {
   const customUrl = isFront ? p.custom_front_url : p.custom_back_url;
   const box = isFront ? p.default_front_box || p.front_box : p.default_back_box || p.back_box;
   const sideLabel = isFront ? t('admFrontImg') : t('admBackImg');
-  const activeHg = resolveHangerStyle({
-    hangerStyle: p.hanger_style || 'auto',
-    category: p.category,
-    isCustom: Boolean(customUrl),
-  });
   return `
     <div class="media-slot">
       <div class="media-slot-head">
@@ -454,7 +465,7 @@ function renderImageSlot(p, side) {
       <div class="media-frame">
         ${
           customUrl
-            ? `<canvas class="custom-hang-preview" width="220" height="260" data-url="${esc(customUrl)}" data-hanger="${esc(activeHg || '')}"></canvas>`
+            ? `<canvas class="custom-hang-preview" width="220" height="260" data-url="${esc(customUrl)}" data-hanger-style="${esc(p.hanger_style || 'auto')}" data-cat="${esc(p.category || '')}"></canvas>`
             : `<canvas class="sprite-preview" width="160" height="190" data-sheet="${esc(box[0])}" data-x0="${box[1]}" data-y0="${box[2]}" data-x1="${box[3]}" data-y1="${box[4]}"></canvas>`
         }
       </div>

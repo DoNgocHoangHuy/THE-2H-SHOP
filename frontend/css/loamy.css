@@ -127,15 +127,35 @@ nav{position:fixed;z-index:50;inset:0 0 auto 0;height:calc(74*var(--u));padding:
 .hung-thumb .hg{visibility:visible;z-index:0}
 .hung-thumb .hg.hg-front{z-index:2}
 .hung-thumb .gt{position:absolute;left:0;z-index:1}
-#piece{position:absolute;right:var(--m);top:calc(174*var(--u));width:calc(404*var(--u));visibility:hidden;opacity:0;cursor:default}
-#piece h2{font-stretch:62%;font-weight:700;font-size:calc(50*var(--u));letter-spacing:-.025em;line-height:1;margin:calc(12*var(--u)) 0 calc(18*var(--u));white-space:nowrap}
+#piece{
+  position:absolute;
+  right:var(--m);
+  top:calc(118*var(--u));
+  width:min(calc(436*var(--u)),42vw);
+  max-height:calc(100svh - 130*var(--u));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  z-index:6;
+  padding-right:10px;
+  padding-bottom:32px;
+  visibility:hidden;
+  opacity:0;
+  cursor:default;
+}
+#piece::-webkit-scrollbar{width:4px}
+#piece::-webkit-scrollbar-thumb{background:var(--hair-soft);border-radius:999px}
+#piece::-webkit-scrollbar-thumb:hover{background:var(--hair)}
+#piece::-webkit-scrollbar-track{background:transparent}
+@supports not selector(::-webkit-scrollbar){#piece{scrollbar-width:thin;scrollbar-color:var(--hair-soft) transparent}}
+#piece h2{font-stretch:62%;font-weight:700;font-size:clamp(28px,calc(46*var(--u)),50px);letter-spacing:-.015em;word-spacing:.05em;line-height:1.06;margin:calc(10*var(--u)) 0 calc(14*var(--u));white-space:normal}
 .price{font-weight:700;font-size:max(14px,calc(20*var(--u)))}
-.price-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:calc(20*var(--u)) 0}
+.price-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:calc(14*var(--u)) 0}
 #piece .price{margin:0}
 .rating-btn{color:var(--accent);border-bottom:1px solid transparent;transition:border-color .2s}
 .rating-btn:hover{border-color:var(--accent)}
-.copy{font-size:max(12px,calc(16*var(--u)));line-height:1.5}
-#piece .comp{border-bottom:1px solid var(--hair);padding:calc(18*var(--u)) 0 calc(8*var(--u));margin-bottom:calc(16*var(--u))}
+.copy{font-size:max(12px,calc(15.5*var(--u)));line-height:1.5}
+#piece .comp{border-bottom:1px solid var(--hair);padding:calc(14*var(--u)) 0 calc(8*var(--u));margin-bottom:calc(14*var(--u))}
 .size-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .stock-note{color:var(--ink-muted)}
 .stock-note.low{color:var(--accent)}
@@ -150,9 +170,9 @@ nav{position:fixed;z-index:50;inset:0 0 auto 0;height:calc(74*var(--u));padding:
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .btn.on{background:var(--accent);color:var(--accent-text)}
 .btn.line{background:none;color:var(--ink);border:1px solid var(--ink)}.btn.line:hover:not(:disabled){background:var(--ink);color:var(--ink-inv)}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:calc(11*var(--u));margin:calc(30*var(--u)) 0 calc(20*var(--u))}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:calc(11*var(--u));margin:calc(22*var(--u)) 0 calc(16*var(--u))}
 .acts .btn{padding:0 .55em;font-size:max(10.5px,calc(11.5*var(--u)));letter-spacing:.08em}
-#back{position:absolute;right:var(--m);top:calc(88*var(--u));visibility:hidden;opacity:0;padding:.6em 0 .3em;min-height:27px;border-bottom:1.5px solid var(--ink)}
+#back{position:absolute;right:var(--m);top:calc(82*var(--u));z-index:7;visibility:hidden;opacity:0;padding:.5em 0 .28em;min-height:27px;border-bottom:1.5px solid var(--ink)}
 #back:hover{color:var(--accent);border-color:var(--accent)}
 
 /* looks */
@@ -431,7 +451,7 @@ nav{position:fixed;z-index:50;inset:0 0 auto 0;height:calc(74*var(--u));padding:
 .compact .rail-nav #railCount{font-size:max(9.5px,calc(9*var(--u)))}
 .compact .arrow-btn{width:28px;height:26px;font-size:13px}
 .compact #back{top:calc(64*var(--u))}
-.compact #piece{left:var(--m);right:var(--m);width:auto;max-width:calc(420*var(--u));margin:0 auto;top:calc(442*var(--u))}
+.compact #piece{left:var(--m);right:var(--m);width:auto;max-width:calc(420*var(--u));max-height:none;overflow:visible;padding-right:0;padding-bottom:0;margin:0 auto;top:calc(442*var(--u))}
 .compact #pHint{display:none}
 .compact #piece h2{font-size:calc(38*var(--u));margin:calc(4*var(--u)) 0 calc(6*var(--u))}
 .compact #piece .price{margin:calc(8*var(--u)) 0}

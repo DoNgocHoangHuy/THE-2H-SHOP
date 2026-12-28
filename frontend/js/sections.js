@@ -5,8 +5,8 @@
  * - Section 5: Field Notes (DB-backed Customer Reviews with submit form)
  * - Section 6: The Planting Ledger Newsletter & Full Footer
  */
-import { api } from './api.js';
-import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js';
+import { api } from './api.js?v=7';
+import { getLang, localizeCategory, localizeProduct, t, toggleLang } from './i18n.js?v=7';
 import { getTheme, toggleTheme } from './theme.js';
 
 const esc = (s) =>

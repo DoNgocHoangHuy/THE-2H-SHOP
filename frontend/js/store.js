@@ -7,11 +7,17 @@
  * - Complete EN / VI bilingual localization
  * - Full Catalogue Grid, Craft & Size Guide, Live Reviews, and Newsletter Footer
  */
-import { api } from './api.js?v=5';
-import { createDrawerController } from './drawers.js?v=5';
-import { computeCustomHangLayout, createBrassHangerCanvas, resolveHangerStyle } from './hanger.js?v=5';
-import { getLang, localizeProduct, t, toggleLang } from './i18n.js?v=5';
-import { createEditorialSections } from './sections.js';
+import { api } from './api.js?v=7';
+import { createDrawerController } from './drawers.js?v=7';
+import {
+  analyzeGarmentImage,
+  computeSmartHangLayout,
+  createCustomHangerCanvas,
+  fallbackSilhouette,
+  resolveHangerStyle,
+} from './hanger.js?v=7';
+import { getLang, localizeProduct, t, toggleLang } from './i18n.js?v=7';
+import { createEditorialSections } from './sections.js?v=7';
 import { getTheme, initTheme, toggleTheme } from './theme.js';
 
 const $ = (s) => document.querySelector(s);
@@ -74,7 +80,40 @@ async function boot() {
     customFront: Boolean(p.custom_front_url),
     customBack: Boolean(p.custom_back_url),
     hangerStyle: p.hanger_style || 'auto',
+    frontSil: null,
+    backSil: null,
   }));
+
+  // Pre-analyze real pixel silhouettes of any custom uploaded garment photos so hangers
+  // tightly trim invisible margins and fit every garment type (aprons, coats, shirts, trousers) accurately
+  await Promise.all(
+    G.flatMap((g) => {
+      const tasks = [];
+      if (g.customFront && SH[g.f[0]]) {
+        const fk = g.f[0];
+        tasks.push(
+          analyzeGarmentImage(SH[fk][0], g.cat).then((sil) => {
+            g.frontSil = sil;
+            SH[fk][1] = sil.natW;
+            SH[fk][2] = sil.natH;
+            g.f = [fk, sil.minX, sil.minY, sil.maxX, sil.maxY];
+          })
+        );
+      }
+      if (g.customBack && SH[g.b[0]]) {
+        const bk = g.b[0];
+        tasks.push(
+          analyzeGarmentImage(SH[bk][0], g.cat).then((sil) => {
+            g.backSil = sil;
+            SH[bk][1] = sil.natW;
+            SH[bk][2] = sil.natH;
+            g.b = [bk, sil.minX, sil.minY, sil.maxX, sil.maxY];
+          })
+        );
+      }
+      return tasks;
+    })
+  );
 
   const idToIndex = new Map(G.map((g, idx) => [g.id, idx]));
   const BU = G.map((g) => g.bunch);
@@ -328,7 +367,7 @@ async function boot() {
   const CLIP = ['to', 1124, 820, 1944, 1240];
 
   function buildHangerNode(style, hgW, hgH) {
-    if (style === 'brass') return createBrassHangerCanvas(hgW, hgH, DPR);
+    if (style === 'brass' || style === 'hook') return createCustomHangerCanvas(style, hgW, hgH, DPR);
     const box = style === 'clip' ? CLIP : HANG;
     const node = sprite(box, hgH);
     node.classList.add('hg');
@@ -337,7 +376,8 @@ async function boot() {
 
   function buildHungThumb(g, heightPx, pad = 6) {
     const isCustom = g.customFront;
-    const activeHg = resolveHangerStyle({ hangerStyle: g.hangerStyle, category: g.cat, isCustom });
+    const sil = g.frontSil || (isCustom ? fallbackSilhouette(g.f[3] - g.f[1], g.f[4] - g.f[2], g.cat) : null);
+    const activeHg = resolveHangerStyle({ hangerStyle: g.hangerStyle, category: g.cat, isCustom, silhouette: sil });
     if (!activeHg) {
       const cv = sprite(g.f, heightPx, pad);
       cv.style.margin = '0';
@@ -346,17 +386,16 @@ async function boot() {
     const wrap = D.createElement('div');
     wrap.className = 'hung-thumb';
     if (isCustom) {
-      const imgAspect = (g.f[3] - g.f[1]) / Math.max(1, g.f[4] - g.f[2]);
-      const lay = computeCustomHangLayout(activeHg, heightPx, imgAspect);
+      const lay = computeSmartHangLayout(activeHg, heightPx, sil);
       const hgNode = buildHangerNode(activeHg, lay.hgW, lay.hgH);
       const gt = sprite(g.f, lay.garmentH, pad);
       gt.classList.add('gt');
       gt.style.margin = '0';
-      gt.style.left = (lay.slotW - gt.w) / 2 - pad + 'px';
+      gt.style.left = lay.garmentLeft - pad + 'px';
       gt.style.top = lay.garmentTop - pad + 'px';
       hgNode.classList.add('hg-visible');
       if (lay.inFront) hgNode.classList.add('hg-front');
-      hgNode.style.left = (lay.slotW - hgNode.w) / 2 + 'px';
+      hgNode.style.left = lay.hgLeft + 'px';
       wrap.style.width = lay.slotW + 'px';
       wrap.style.height = heightPx + 'px';
       wrap.append(hgNode, gt);
@@ -367,11 +406,23 @@ async function boot() {
     gt.classList.add('gt');
     gt.style.margin = '0';
     gt.style.clipPath = noHanger(g);
-    const hgH = activeHg === 'clip' ? gt.w * 0.775 * 0.512 : heightPx * 0.3;
-    const hgW = activeHg === 'clip' ? hgH * (820 / 420) : activeHg === 'brass' ? hgH * 1.78 : hgH * (884 / 532);
+    const hgH =
+      activeHg === 'clip'
+        ? gt.w * 0.775 * 0.512
+        : activeHg === 'hook'
+        ? heightPx * 0.165
+        : heightPx * 0.28;
+    const hgW =
+      activeHg === 'clip'
+        ? hgH * (820 / 420)
+        : activeHg === 'hook'
+        ? hgH * 0.44
+        : activeHg === 'brass'
+        ? hgH * 1.72
+        : hgH * (884 / 532);
     const hgNode = buildHangerNode(activeHg, hgW, hgH);
     hgNode.classList.add('hg-visible');
-    if (activeHg === 'clip') hgNode.classList.add('hg-front');
+    if (activeHg === 'clip' || activeHg === 'hook') hgNode.classList.add('hg-front');
     hgNode.style.left = (gt.w - hgNode.w) / 2 + 'px';
     wrap.style.width = gt.w + 'px';
     wrap.style.height = heightPx + 'px';
@@ -385,29 +436,40 @@ async function boot() {
     const e = D.createElement('button');
     const sp = Math.round(20 * U);
     const isCustom = g.customFront || g.customBack;
-    const activeHg = resolveHangerStyle({ hangerStyle: g.hangerStyle, category: g.cat, isCustom });
+    const silF = g.frontSil || (isCustom ? fallbackSilhouette(g.f[3] - g.f[1], g.f[4] - g.f[2], g.cat) : null);
+    const activeHg = resolveHangerStyle({ hangerStyle: g.hangerStyle, category: g.cat, isCustom, silhouette: silF });
 
     let f, b, hg, slotW;
     const s = D.createElement('div');
     s.className = 'gs';
 
     if (isCustom && activeHg) {
-      const imgAspect = (g.f[3] - g.f[1]) / Math.max(1, g.f[4] - g.f[2]);
-      const lay = computeCustomHangLayout(activeHg, h, imgAspect);
+      const lay = computeSmartHangLayout(activeHg, h, silF);
       slotW = lay.slotW;
       f = sprite(g.f, lay.garmentH, sp);
-      f.style.left = (slotW - f.w) / 2 + 'px';
+      f.style.left = lay.garmentLeft + 'px';
       f.style.top = lay.garmentTop + 'px';
-      const bAspect = (g.b[3] - g.b[1]) / Math.max(1, g.b[4] - g.b[2]);
-      b = both ? sprite(g.b, lay.garmentH, sp) : Object.assign(D.createElement('i'), { w: lay.garmentH * bAspect });
-      b.style.left = (slotW - b.w) / 2 + 'px';
-      b.style.top = lay.garmentTop + 'px';
+
+      if (both) {
+        const silB = g.backSil || fallbackSilhouette(g.b[3] - g.b[1], g.b[4] - g.b[2], g.cat);
+        const layB = g.customBack ? computeSmartHangLayout(activeHg, h, silB) : lay;
+        b = sprite(g.b, layB.garmentH, sp);
+        // Lock back garment's top center onto the exact same hanger axis when flipping front <-> back
+        const hgCenter = lay.hgLeft + lay.hgW / 2;
+        b.style.left = hgCenter - b.w * (0.5 + (silB.topCenterOffsetX || 0)) + 'px';
+        b.style.top = layB.garmentTop + 'px';
+      } else {
+        const bAspect = (g.b[3] - g.b[1]) / Math.max(1, g.b[4] - g.b[2]);
+        b = Object.assign(D.createElement('i'), { w: lay.garmentH * bAspect });
+        b.style.left = (slotW - b.w) / 2 + 'px';
+        b.style.top = lay.garmentTop + 'px';
+      }
       b.style.opacity = 0;
 
       hg = buildHangerNode(activeHg, lay.hgW, lay.hgH);
       hg.classList.add('hg-visible');
       if (lay.inFront) hg.classList.add('hg-front');
-      hg.style.left = (slotW - hg.w) / 2 + 'px';
+      hg.style.left = lay.hgLeft + 'px';
     } else {
       f = sprite(g.f, h, sp);
       const bh = isCustom ? h : (h * (g.b[4] - g.b[2])) / (g.f[4] - g.f[2]);
@@ -419,10 +481,19 @@ async function boot() {
       const hgH =
         hgStyle === 'clip'
           ? f.w * (g.id === 5 ? 0.72 : 0.775) * 0.512
+          : hgStyle === 'hook'
+          ? h * 0.165
           : strap
           ? f.w * 0.86 * 0.602
           : h * 0.3;
-      const hgW = hgStyle === 'clip' ? hgH * (820 / 420) : hgStyle === 'brass' ? hgH * 1.78 : hgH * (884 / 532);
+      const hgW =
+        hgStyle === 'clip'
+          ? hgH * (820 / 420)
+          : hgStyle === 'hook'
+          ? hgH * 0.44
+          : hgStyle === 'brass'
+          ? hgH * 1.72
+          : hgH * (884 / 532);
       hg = buildHangerNode(hgStyle, hgW, hgH);
       hg.style.left = (slotW - hg.w) / 2 + 'px';
       if (!isCustom && activeHg) {
@@ -430,7 +501,7 @@ async function boot() {
         f.style.clipPath = noHanger(g);
         if (both) b.style.clipPath = noHanger(g);
         hg.classList.add('hg-visible');
-        if (activeHg === 'clip') hg.classList.add('hg-front');
+        if (activeHg === 'clip' || activeHg === 'hook') hg.classList.add('hg-front');
       }
       b.style.left = (slotW - b.w) / 2 + 'px';
       b.style.opacity = 0;
@@ -811,8 +882,14 @@ async function boot() {
 
     if (open !== null) {
       const i = open;
+      const wasFlipped = Boolean(hero && hero.flip);
       heroBox.textContent = '';
       hero = makeHero(i);
+      if (wasFlipped) {
+        hero.flip = 1;
+        hero.fr.style.opacity = 0;
+        hero.bk.style.opacity = 1;
+      }
       hero.style.transform = `translate(${hero.x}px,${hero.y}px)`;
       slots[i].style.visibility = 'hidden';
       slots.forEach((e, j) => (e.style.opacity = dim(e, j)));
@@ -1049,6 +1126,7 @@ async function boot() {
     open = i;
     setC('');
     fill(i);
+    piece.scrollTop = 0;
     const s = slots[i];
     hero = makeHero(i);
     hero.mov = 1;
